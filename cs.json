@@ -2149,7 +2149,7 @@
   "better_route_proposed": "Navrženo",
   "eventlog": "Protokol událostí",
   "vehicle_selector_year_other": "Ostatní",
-  "garage": "Garage",
+  "garage": "Garáž",
   "siri_intent_trip_title": "Naplánovat cestu",
   "siri_intent_trip_description": "Naplánujte cestu elektromobilem s ABRP. Můžete přidat stav nabití při příjezdu nebo nabíjecí síť.",
   "siri_intent_trip_phrases": [
@@ -2207,18 +2207,18 @@
   "siri_command_navigate": "Naviguj do {{place}}",
   "voice_command_add_stop": "Přidej zastávku v místě {{place}}",
   "siri_ask_destination": "Dobře. Řekněte mi cíl a případné preference, třeba stav nabití při příjezdu nebo nabíjecí síť.",
-  "siri_sign_in": "Přihlaste se prosím do ABRP.",
-  "siri_choose_car": "Nejprve prosím zvolte v ABRP své auto.",
+  "siri_sign_in": "Přihlaste se do ABRP.",
+  "siri_choose_car": "Nejprve zvolte v ABRP své vozidlo.",
   "siri_disabled": "Siri teď v ABRP není k dispozici.",
-  "siri_save_home_first": "Nejprve prosím uložte v ABRP adresu domova.",
-  "siri_save_work_first": "Nejprve prosím uložte v ABRP adresu práce.",
+  "siri_save_home_first": "Nejprve uložte v ABRP adresu domova.",
+  "siri_save_work_first": "Nejprve uložte v ABRP adresu práce.",
   "siri_taking_longer": "Chvíli to potrvá, ABRP se brzy ozve.",
-  "siri_ask_again": "Pro odpověď se prosím zeptejte Siri znovu.",
-  "siri_open_app_once": "Otevřete prosím jednou ABRP, aby Siri znala Vaše auto.",
-  "siri_needs_location": "ABRP potřebuje Vaši polohu, aby mohlo naplánovat cestu.",
-  "siri_start_over": "Promiňte, tomu se nepodařilo porozumět. Začněte prosím znovu.",
-  "siri_plan_failed": "Je nám líto, ABRP tuto cestu nedokázalo naplánovat.",
-  "siri_unreachable": "ABRP se nepodařilo zastihnout. Zkuste to za chvíli znovu.",
+  "siri_ask_again": "Pro odpověď se zeptejte Siri znovu.",
+  "siri_open_app_once": "Otevřete jednou ABRP, aby Siri znala Vaše vozidlo.",
+  "siri_needs_location": "ABRP potřebuje Vaši polohu, aby mohl naplánovat cestu.",
+  "siri_start_over": "Omlouváýme se, tomu se nepodařilo porozumět. Začněte znovu.",
+  "siri_plan_failed": "Je nám líto, ABRP tuto cestu nedokázal naplánovat.",
+  "siri_unreachable": "Nelze se připojit k ABRP. Zkuste to za chvíli znovu.",
   "siri_intent_mute_title": "Ztlumit hlasové navádění",
   "siri_intent_mute_description": "Ztlumí mluvené pokyny ABRP.",
   "siri_intent_mute_phrases": [
@@ -2232,13 +2232,13 @@
     "Zapni hlasové navádění v {{app}}"
   ],
   "siri_intent_avoid_title": "Vyloučit z trasy",
-  "siri_intent_avoid_description": "Od teď na vašich cestách vylučuje placené úseky, dálnice nebo trajekty.",
+  "siri_intent_avoid_description": "Od teď na Vašich cestách vylučuje placené úseky, dálnice nebo trajekty.",
   "siri_intent_avoid_phrases": [
     "Vyluč {{kind}} v {{app}}",
     "Vyluč {{kind}} s {{app}}"
   ],
   "siri_intent_allow_title": "Povolit na trase",
-  "siri_intent_allow_description": "Znovu povolí placené úseky, dálnice nebo trajekty na vašich cestách.",
+  "siri_intent_allow_description": "Znovu povolí placené úseky, dálnice nebo trajekty na Vašich cestách.",
   "siri_intent_allow_phrases": [
     "Zahrň znovu {{kind}} s {{app}}",
     "Znovu používej {{kind}} s {{app}}",
@@ -2247,7 +2247,7 @@
     "Povol {{kind}} s {{app}}",
     "Povol {{kind}} v {{app}}"
   ],
-  "siri_parameter_avoid": "Možnost trasy",
+  "siri_parameter_avoid": "Volby trasy",
   "siri_avoid_tolls": [
     "placené úseky",
     "mýtné",
@@ -2272,6 +2272,6 @@
   "siri_allowing_tolls": "Placené úseky jsou znovu povoleny.",
   "siri_allowing_highways": "Dálnice jsou znovu povoleny.",
   "siri_allowing_ferries": "Trajekty jsou znovu povoleny.",
-  "navigate_mode_not_supported": "ABRP plánuje jen trasy autem",
+  "navigate_mode_not_supported": "ABRP plánuje jen trasy pro jízdu autem",
   "navigation_action_not_supported": "ABRP zatím tuto hlasovou akci nepodporuje"
 }
