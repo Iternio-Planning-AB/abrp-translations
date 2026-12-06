@@ -15,7 +15,8 @@ name: Claude Review
 # with the workflow and all logic from the base branch. The pull request is
 # never checked out and none of its code runs: its files are read as git
 # objects and handed to Claude as plain text. Claude can only read files and
-# return JSON; posting to GitHub is done by the steps below.
+# return JSON. It runs in a job whose token can only read, so nothing it could
+# get hold of can write to GitHub; a separate job posts the review.
 
 on:
   pull_request_target:
@@ -31,9 +32,12 @@ jobs:
   review:
     if: github.event.pull_request.draft == false
     runs-on: ubuntu-latest
+    # Read-only: Claude runs in this job.
     permissions:
       contents: read
-      pull-requests: write
+      pull-requests: read
+    outputs:
+      ready: ${{ steps.save.outputs.ready }}
     env:
       BASE_REF: ${{ github.event.pull_request.base.ref }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -206,9 +210,9 @@ jobs:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           # Most pull requests come from contributors without write access.
-          # That is acceptable here because Claude can only read the review
-          # files and en.json and return JSON; it has no shell, no web access,
-          # no GitHub tools and no access to other files on the runner.
+          # That is acceptable here because Claude can only read files and
+          # return JSON; it has no shell, no web access and no GitHub tools,
+          # and this job's token can only read.
           allow_fork_prs: "true"
           allowed_non_write_users: "*"
           prompt: |
@@ -236,7 +240,7 @@ jobs:
             --max-turns 100
             --add-dir ${{ runner.temp }}/review
             --allowedTools "Read(/${{ runner.temp }}/review/**),Read(./en.json)"
-            --disallowedTools "Bash,Edit,MultiEdit,Write,NotebookEdit,WebFetch,WebSearch,Glob,Grep,Read(//proc/**),Read(./.git/**)"
+            --disallowedTools "Bash,Edit,MultiEdit,Write,NotebookEdit,WebFetch,WebSearch,Glob,Grep,Read(//proc/**),Read(//dev/**),Read(//sys/**),Read(./.git/**)"
             --json-schema '{"type":"object","additionalProperties":false,"required":["verdict","comments","summary"],"properties":{"verdict":{"type":"string","enum":["approve","request_changes"]},"summary":{"type":"string"},"comments":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["path","line","body"],"properties":{"path":{"type":"string"},"line":{"type":"integer"},"body":{"type":"string"}}}}}}'
             --system-prompt "You are an expert translator and localization specialist reviewing translation files for ABRP (A Better Routeplanner), an EV route planner and navigation app. This repository contains one JSON file per language (e.g. de.json, fr.json); en.json is the source of truth and the file name is the target language.
 
@@ -256,7 +260,8 @@ jobs:
 
             Be concise. If there are no problems, approve."
 
-      - name: Submit review
+      - name: Check Claude's result
+        id: save
         if: >-
           !cancelled() && steps.prepare.outcome == 'success' &&
           (steps.claude.outcome == 'success' || steps.claude.outcome == 'skipped')
@@ -270,7 +275,60 @@ jobs:
           script: |
             const fs = require('fs');
             const path = require('path');
-            const { REVIEW_DIR: out, HEAD_SHA: head } = process.env;
+            const raw = process.env.CLAUDE_OUTPUT || '{}';
+            // Backstop: never pass on anything that looks like a secret, also
+            // not encoded, reversed or split up.
+            const squash = (text) => text.replace(/[^A-Za-z0-9]/g, '');
+            const plain = squash(raw);
+            const reversed = [...plain].reverse().join('');
+            const leaked = [process.env.SECRET_ANTHROPIC, process.env.SECRET_GITHUB].filter((s) => s && s.length >= 16).some((secret) => {
+              const forms = [squash(secret)];
+              for (const k of [0, 1, 2]) {
+                const b64 = Buffer.from(secret.slice(k)).toString('base64');
+                forms.push(squash(b64.slice(4, -4)), squash(Buffer.from(secret.slice(k)).toString('hex').slice(4, -4)));
+              }
+              return forms.some((f) => f.length >= 12 && (plain.includes(f) || reversed.includes(f)));
+            });
+            if (leaked || /sk-ant-|gh[opsur]_[A-Za-z0-9]{20}/.test(raw)) {
+              return core.setFailed('Claude output contains what looks like a secret; no review submitted.');
+            }
+            fs.writeFileSync(path.join(process.env.REVIEW_DIR, 'result.json'), raw);
+            core.setOutput('ready', 'true');
+
+      - name: Hand over to the submit job
+        if: steps.save.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: claude-review
+          path: |
+            ${{ runner.temp }}/review/state.json
+            ${{ runner.temp }}/review/result.json
+          retention-days: 1
+
+  submit:
+    needs: review
+    if: needs.review.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    # Only trusted code from the base branch runs here; no checkout, no Claude.
+    permissions:
+      pull-requests: write
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Get the review result
+        uses: actions/download-artifact@v4
+        with:
+          name: claude-review
+          path: ${{ runner.temp }}/review
+
+      - name: Submit review
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+            const head = process.env.HEAD_SHA;
+            const out = path.join(process.env.RUNNER_TEMP, 'review');
             const state = JSON.parse(fs.readFileSync(path.join(out, 'state.json'), 'utf8'));
             const { previous, mode } = state;
             const scope = new Map(state.scope.map((l) => [`${l.file}:${l.line}`, l]));
@@ -278,13 +336,7 @@ jobs:
 
             let result = {};
             if (scope.size) {
-              // Backstop: never post anything that looks like a secret.
-              const raw = process.env.CLAUDE_OUTPUT || '{}';
-              const secrets = [process.env.SECRET_ANTHROPIC, process.env.SECRET_GITHUB].filter((s) => s && s.length >= 8);
-              if (secrets.some((s) => raw.includes(s)) || /sk-ant-|gh[opsur]_[A-Za-z0-9]{20}/.test(raw)) {
-                return core.setFailed('Claude output contains what looks like a secret; no review submitted.');
-              }
-              result = JSON.parse(raw);
+              result = JSON.parse(fs.readFileSync(path.join(out, 'result.json'), 'utf8'));
               if (!result.verdict) return core.setFailed('Claude returned no verdict; no review submitted.');
             }
 
