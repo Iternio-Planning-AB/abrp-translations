@@ -129,7 +129,9 @@ jobs:
             // If the last reviewed commit is gone (for example after a force
             // push), start over with a full review.
             const last = previous.sha;
-            const lastOk = /^[0-9a-f]{40}$/.test(last || '') &&
+            // A problem Claude reported without a line can't be tracked per
+            // line, so the next run reviews everything again.
+            const lastOk = !previous.general && /^[0-9a-f]{40}$/.test(last || '') &&
               ((await gitOk('cat-file', '-e', `${last}^{commit}`)) || (await gitOk('fetch', '--no-tags', 'origin', last)));
             if (!lastOk) previous = {};
 
@@ -220,7 +222,8 @@ jobs:
 
             Return your result as JSON:
             - verdict: "approve" if there are no real problems, otherwise "request_changes" (the workflow then comments instead of approving).
-            - comments: one entry per problem, with `path` and `line` exactly as given in scope.txt and
+            - comments: one entry per problem, always on a line from scope.txt (for a problem across
+              several lines, comment on each), with `path` and `line` exactly as given there and
               a short `body`. When you suggest a fix, put the complete corrected line in a ```suggestion block.
             - summary: one or two sentences for the author, in English.
           claude_args: |
@@ -273,8 +276,11 @@ jobs:
 
             // Text from the pull request (file names, and Claude's words, which
             // translations can steer) must not ping people through the bot.
-            const safe = (text) => String(text).replace(/@(?=[\w-])/g, '@​');
-            const code = (text) => `\`${safe(text).replace(/`/g, "'")}\``;
+            // Mentions inside code don't notify anyone, so code (and with it
+            // ```suggestion blocks, which must stay byte-exact) is left as is.
+            const safe = (text) => String(text).split(/(```[\s\S]*?```|`[^`\n]*`)/)
+              .map((part, i) => (i % 2 ? part : part.replace(/@(?=[\w-])/g, '@\u200b'))).join('');
+            const code = (text) => `\`${String(text).replace(/`/g, "'")}\``;
             const list = (items, max = 30) => items.slice(0, max).join('\n') +
               (items.length > max ? `\n- … and ${items.length - max} more` : '');
 
@@ -322,26 +328,18 @@ jobs:
               parts.push('This pull request also has changes that are not reviewed automatically, ' +
                 `so a maintainer needs to look at it:\n${list(unreviewed.map((f) => `- ${code(f)}`))}`);
             }
-            if (event === 'COMMENT' && (standing || previous.verdict === 'APPROVE')) {
-              parts.push('The earlier approval is withdrawn until this is sorted out.');
-            }
-            if (event === 'COMMENT' && standing) {
-              try {
-                await github.rest.pulls.dismissReview({ ...pull, review_id: standing.id,
-                  message: 'Withdrawn by Claude review: new changes need another look.' });
-              } catch (error) {
-                core.warning(`Could not withdraw the earlier approval (${error.status}).`);
-                parts.push('⚠️ The earlier approval could not be withdrawn automatically; please dismiss it.');
-              }
-            }
+            const withdraw = event === 'COMMENT' && standing;
+            if (withdraw) parts.push('The earlier approval is withdrawn until this is sorted out.');
 
             // One review (one notification) per run, and none when there is
             // nothing to review or nothing has changed since the last one.
             // For approvals, compare with what stands on GitHub, so one that a
             // new push dismissed is posted again.
             const nothingToReview = !scope.size && !problems && !unreviewed.length && !previous.verdict;
+            // After a failed approval (Actions may not approve here) try again
+            // whenever new lines were reviewed, in case the setting changed.
             const stands = event === 'COMMENT' ? previous.verdict === 'COMMENT' && !standing
-              : !!standing || (previous.verdict === 'APPROVE' && previous.approvalFallback);
+              : !!standing || (previous.verdict === 'APPROVE' && previous.approvalFallback && !scope.size);
             const unchanged = !comments.length && !overflow.length && !notes.length && stands && reason === previous.reason;
             let approvalFallback = false;
             if (nothingToReview || unchanged) {
@@ -349,21 +347,45 @@ jobs:
               approvalFallback = !!previous.approvalFallback;
             } else {
               const review = { ...pull, commit_id: head, event, body: parts.join('\n\n'), comments };
+              let posted;
               try {
-                await github.rest.pulls.createReview(review);
+                posted = (await github.rest.pulls.createReview(review)).data;
               } catch (error) {
-                if (event !== 'APPROVE') throw error;
-                // GitHub Actions may not be allowed to approve pull requests
-                // (repository setting); leave the result as a comment instead.
-                core.warning(`Approving failed (${error.status}); posting as a comment.`);
-                await github.rest.pulls.createReview({ ...review, event: 'COMMENT', body: `${review.body}\n\n✅ No problems found.` });
-                approvalFallback = true;
+                if (event === 'APPROVE') {
+                  // GitHub Actions may not be allowed to approve pull requests
+                  // (repository setting); leave the result as a comment instead.
+                  core.warning(`Approving failed (${error.status}); posting as a comment.`);
+                  posted = (await github.rest.pulls.createReview({ ...review, event: 'COMMENT', body: `${review.body}\n\n✅ No problems found.` })).data;
+                  approvalFallback = true;
+                } else {
+                  // GitHub rejects the whole review if one inline comment can't be
+                  // placed; post them in the body instead.
+                  if (!comments.length) throw error;
+                  core.warning(`Posting inline comments failed (${error.status}); listing them in the body.`);
+                  const inline = comments.map((c) => `- ${code(`${c.path}:${c.line}`)}: ${c.body}`);
+                  posted = (await github.rest.pulls.createReview({ ...review, comments: [],
+                    body: `${review.body}\n\nProblems:\n${list(inline, 50)}` })).data;
+                }
+              }
+              // Withdraw the earlier approval only once the review explaining
+              // why is up.
+              if (withdraw) {
+                try {
+                  await github.rest.pulls.dismissReview({ ...pull, review_id: standing.id,
+                    message: 'Withdrawn by Claude review: new changes need another look.' });
+                } catch (error) {
+                  core.warning(`Could not withdraw the earlier approval (${error.status}).`);
+                  await github.rest.pulls.updateReview({ ...pull, review_id: posted.id, body: posted.body
+                    .replace('The earlier approval is withdrawn until this is sorted out.',
+                      '⚠️ The earlier approval could not be withdrawn automatically; a maintainer needs to dismiss it.') });
+                }
               }
             }
 
             const saved = {
               sha: head, verdict: nothingToReview ? null : event, reason, approvalFallback,
               flagged: [...new Set([...flagged, ...stillOpen])],
+              general: !!(scope.size && result.verdict === 'request_changes' && !flagged.length),
             };
             const text = `🤖 Claude has reviewed this pull request up to ${head.slice(0, 7)}. ` +
               'Later pushes get a review of the new or changed lines only. ' +
