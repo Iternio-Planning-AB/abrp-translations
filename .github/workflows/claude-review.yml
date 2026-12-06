@@ -44,6 +44,8 @@ jobs:
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
+          # Claude can read files on the runner; keep the token off the disk.
+          persist-credentials: false
 
       - name: Fetch pull request commits (objects only)
         id: fetch
@@ -90,12 +92,14 @@ jobs:
               const lines = [];
               for (const file of files) {
                 let line = 0;
+                let inHunk = false;
                 const diff = await git('diff', '-U0', '--no-color', '--no-ext-diff', base, commit, '--', file);
                 for (const raw of diff.split('\n')) {
                   const hunk = raw.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
                   if (hunk) {
                     line = Number(hunk[1]);
-                  } else if (raw.startsWith('+') && !raw.startsWith('+++')) {
+                    inHunk = true;
+                  } else if (inHunk && raw.startsWith('+')) {
                     const fp = fingerprint(file, raw.slice(1));
                     if (fp) lines.push({ file, line, content: raw.slice(1), fp });
                     line++;
@@ -202,8 +206,9 @@ jobs:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           # Most pull requests come from contributors without write access.
-          # That is acceptable here because Claude can only read files and
-          # return JSON; it has no shell, no web access and no GitHub tools.
+          # That is acceptable here because Claude can only read the review
+          # files and en.json and return JSON; it has no shell, no web access,
+          # no GitHub tools and no access to other files on the runner.
           allow_fork_prs: "true"
           allowed_non_write_users: "*"
           prompt: |
@@ -228,10 +233,10 @@ jobs:
             - summary: one or two sentences for the author, in English.
           claude_args: |
             --model sonnet
-            --max-turns 50
+            --max-turns 100
             --add-dir ${{ runner.temp }}/review
-            --allowedTools "Read,Glob,Grep"
-            --disallowedTools "Bash,Edit,MultiEdit,Write,NotebookEdit,WebFetch,WebSearch"
+            --allowedTools "Read(/${{ runner.temp }}/review/**),Read(./en.json)"
+            --disallowedTools "Bash,Edit,MultiEdit,Write,NotebookEdit,WebFetch,WebSearch,Glob,Grep,Read(//proc/**),Read(./.git/**)"
             --json-schema '{"type":"object","additionalProperties":false,"required":["verdict","comments","summary"],"properties":{"verdict":{"type":"string","enum":["approve","request_changes"]},"summary":{"type":"string"},"comments":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["path","line","body"],"properties":{"path":{"type":"string"},"line":{"type":"integer"},"body":{"type":"string"}}}}}}'
             --system-prompt "You are an expert translator and localization specialist reviewing translation files for ABRP (A Better Routeplanner), an EV route planner and navigation app. This repository contains one JSON file per language (e.g. de.json, fr.json); en.json is the source of truth and the file name is the target language.
 
@@ -258,6 +263,9 @@ jobs:
         uses: actions/github-script@v8
         env:
           CLAUDE_OUTPUT: ${{ steps.claude.outputs.structured_output }}
+          # Only used to make sure no secret ends up in a posted review.
+          SECRET_ANTHROPIC: ${{ secrets.ANTHROPIC_API_KEY }}
+          SECRET_GITHUB: ${{ github.token }}
         with:
           script: |
             const fs = require('fs');
@@ -270,16 +278,23 @@ jobs:
 
             let result = {};
             if (scope.size) {
-              result = JSON.parse(process.env.CLAUDE_OUTPUT || '{}');
+              // Backstop: never post anything that looks like a secret.
+              const raw = process.env.CLAUDE_OUTPUT || '{}';
+              const secrets = [process.env.SECRET_ANTHROPIC, process.env.SECRET_GITHUB].filter((s) => s && s.length >= 8);
+              if (secrets.some((s) => raw.includes(s)) || /sk-ant-|gh[opsur]_[A-Za-z0-9]{20}/.test(raw)) {
+                return core.setFailed('Claude output contains what looks like a secret; no review submitted.');
+              }
+              result = JSON.parse(raw);
               if (!result.verdict) return core.setFailed('Claude returned no verdict; no review submitted.');
             }
 
             // Text from the pull request (file names, and Claude's words, which
-            // translations can steer) must not ping people through the bot.
-            // Mentions inside code don't notify anyone, so code (and with it
+            // translations can steer) must not ping people or link other
+            // issues through the bot. Mentions and #references inside code
+            // don't notify anyone, so code (and with it
             // ```suggestion blocks, which must stay byte-exact) is left as is.
             const safe = (text) => String(text).split(/(```[\s\S]*?```|`[^`\n]*`)/)
-              .map((part, i) => (i % 2 ? part : part.replace(/@(?=[\w-])/g, '@\u200b'))).join('');
+              .map((part, i) => (i % 2 ? part : part.replace(/@(?=[\w-])|#(?=\d)/g, '$&\u200b'))).join('');
             const code = (text) => `\`${String(text).replace(/`/g, "'")}\``;
             const list = (items, max = 30) => items.slice(0, max).join('\n') +
               (items.length > max ? `\n- … and ${items.length - max} more` : '');
@@ -299,6 +314,8 @@ jobs:
               else overflow.push(`- ${code(key)}: ${body}`);
             }
             const flagged = (result.comments || []).map((c) => scope.get(`${c.path}:${c.line}`)?.fp).filter(Boolean);
+            // A problem without a line: always posted, and the next run reviews everything.
+            const general = !!(scope.size && result.verdict === 'request_changes' && !flagged.length);
             // Problems flagged earlier stay open until their line changes.
             const headFps = new Set(state.headFps);
             const stillOpen = (previous.flagged || []).filter((fp) => headFps.has(fp));
@@ -340,7 +357,7 @@ jobs:
             // whenever new lines were reviewed, in case the setting changed.
             const stands = event === 'COMMENT' ? previous.verdict === 'COMMENT' && !standing
               : !!standing || (previous.verdict === 'APPROVE' && previous.approvalFallback && !scope.size);
-            const unchanged = !comments.length && !overflow.length && !notes.length && stands && reason === previous.reason;
+            const unchanged = !general && !comments.length && !overflow.length && !notes.length && stands && reason === previous.reason;
             let approvalFallback = false;
             if (nothingToReview || unchanged) {
               core.info(nothingToReview ? 'No translation lines to review.' : `The last review (${event}) still stands.`);
@@ -375,9 +392,13 @@ jobs:
                     message: 'Withdrawn by Claude review: new changes need another look.' });
                 } catch (error) {
                   core.warning(`Could not withdraw the earlier approval (${error.status}).`);
-                  await github.rest.pulls.updateReview({ ...pull, review_id: posted.id, body: posted.body
-                    .replace('The earlier approval is withdrawn until this is sorted out.',
-                      '⚠️ The earlier approval could not be withdrawn automatically; a maintainer needs to dismiss it.') });
+                  try {
+                    await github.rest.pulls.updateReview({ ...pull, review_id: posted.id, body: posted.body
+                      .replace('The earlier approval is withdrawn until this is sorted out.',
+                        '⚠️ The earlier approval could not be withdrawn automatically; a maintainer needs to dismiss it.') });
+                  } catch (updateError) {
+                    core.warning(`Could not update the review either (${updateError.status}); a maintainer needs to dismiss the approval.`);
+                  }
                 }
               }
             }
@@ -385,7 +406,7 @@ jobs:
             const saved = {
               sha: head, verdict: nothingToReview ? null : event, reason, approvalFallback,
               flagged: [...new Set([...flagged, ...stillOpen])],
-              general: !!(scope.size && result.verdict === 'request_changes' && !flagged.length),
+              general,
             };
             const text = `🤖 Claude has reviewed this pull request up to ${head.slice(0, 7)}. ` +
               'Later pushes get a review of the new or changed lines only. ' +
