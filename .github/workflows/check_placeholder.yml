@@ -19,7 +19,7 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           git fetch --no-tags origin "$BASE_REF"
-          mapfile -t files < <(git diff --name-only --diff-filter=AM "origin/$BASE_REF...HEAD" -- '*.json' ':!en.json' ':!.github/**' ':!ai-review/**')
+          mapfile -t files < <(git diff --name-only --diff-filter=AM "origin/$BASE_REF...HEAD" -- '*.json' ':!en.json' ':!.github/**')
           if [ ${#files[@]} -eq 0 ]; then
             echo "No translation files changed."
             exit 0
