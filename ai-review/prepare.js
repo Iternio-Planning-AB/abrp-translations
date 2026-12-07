@@ -15,12 +15,11 @@ module.exports = async ({ github, context, core, exec }) => {
   const git = async (...args) => (await run(args)).stdout;
   const gitOk = async (...args) => (await run(args, true)).exitCode === 0;
 
-  // Translation files only: <lang>.json in the repository root, as in
-  // de.json, pt-br.json or zh-CN.json. en.json is the source of truth,
-  // so a change to it always needs a maintainer.
-  // The language code starts lower case, so EN.json can't stand in for
-  // en.json on a case-insensitive file system, and no English variant counts.
-  const TRANSLATION_FILE = /^(?!en[.-])[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*\.json$/;
+  // Translation files: every .json in the repository root, so a new
+  // language is picked up without changes here. en.json is the source of
+  // truth, so a change to it always needs a maintainer. Plain names only,
+  // so a file name can't break the line format of scope.txt.
+  const TRANSLATION_FILE = /^(?!en\.json$)[\w.-]+\.json$/i;
   // File names come from the pull request; keep them on one line.
   const clean = (text) => String(text).replace(/[\u0000-\u001f\u007f]/g, '?');
   // Lines Claude may not see in full, or that hide a second entry.
