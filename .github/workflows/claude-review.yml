@@ -96,7 +96,12 @@ jobs:
             - ${{ runner.temp }}/review/scope.txt: the lines to review, one per line as `<entry number><tab><file>:<line>: <content>`.
               This is a ${{ steps.prepare.outputs.mode }} review: ${{ steps.prepare.outputs.mode == 'full' && 'these are all lines the pull request adds or changes.' || 'these are only the lines that are new or changed since the last review. Earlier lines were already reviewed; do not comment on them.' }}
             - ${{ runner.temp }}/review/files/<file>: the full pull request version of each changed file, for context.
-            - The English source of truth: en.json in the working directory.
+            - The English source of truth: ${{ runner.temp }}/review/files/en.json if the pull request
+              changes en.json (it may add keys that other files translate), otherwise en.json in the
+              working directory.
+            - Changes to en.json itself are fixes to the English text: check grammar, spelling and
+              clarity, and that the meaning and every placeholder and tag stay as in the base version
+              (en.json in the working directory).
             - The glossary: glossary/concepts.md and glossary/<language>.md in the working directory,
               if they exist (for de.json that is glossary/de.md). New translations must follow them;
               a term the glossary says to avoid is a problem.
