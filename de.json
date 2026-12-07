@@ -1794,7 +1794,7 @@
   "oauth_error_blocked_request": "Diese Verbindungsanfrage wurde blockiert, da sie ungültig ist. Bitte versuche es erneut über die App, die du zuvor verwendet hast.",
   "obd_pid_protocol_version": "OBD-Protokollversion",
   "obd_pid_data_fetching": "Datenabruf",
-  "obd_pid_test_parameter_identificator": "Bezeichner für Testparameter",
+  "obd_pid_test_parameter_identificator": "PIDs testen",
   "obd_pid_submit_configuration": "Konfiguration übermitteln",
   "obd_pid_reset_configuration": "Konfiguration zurücksetzen",
   "obd_pid_submit_completed": "Konfiguration gespeichert",
