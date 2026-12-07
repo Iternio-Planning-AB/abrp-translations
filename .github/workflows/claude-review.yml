@@ -143,6 +143,17 @@ jobs:
 
             Be concise. If there are no problems, return the verdict approve and no comments."
 
+      # claude-code-action leaves files in the working directory (an invalid
+      # package.json breaks require() in the next step). Only the base branch
+      # checkout lives there, so put it back as it was.
+      - name: Clean up the working directory
+        if: >-
+          !cancelled() && steps.prepare.outcome == 'success' &&
+          (steps.claude.outcome == 'success' || steps.claude.outcome == 'skipped')
+        run: |
+          git clean -ffdx
+          git checkout -- .
+
       - name: Check Claude's result
         id: save
         if: >-
