@@ -2134,7 +2134,7 @@
   "voice_stream_error_session_cap": "Votre session vocale a expiré. Appuyez sur le micro pour en démarrer une nouvelle.",
   "voice_stream_error_stt_failure": "Désolé, je n'ai pas compris. Veuillez réessayer.",
   "voice_stream_error_planner_failure": "Impossible de planifier un itinéraire pour le moment. Veuillez réessayer dans un instant.",
-  "voice_stream_error_input_failure": "Désolé, je n'ai pas bien saisi. Pourriez-vous répéter ?,
+  "voice_stream_error_input_failure": "Désolé, je n'ai pas bien saisi. Pourriez-vous répéter ?",
   "better_route_replace_next_charger_question": "Remplacer la prochaine borne de recharge ?",
   "better_route_skip_next_charger_question": "Ignorer la prochaine borne de recharge ?",
   "better_route_replace_chargers_question": "Remplacer les bornes de recharge ?",
