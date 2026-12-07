@@ -89,6 +89,8 @@ jobs:
           # and this job's token can only read.
           allow_fork_prs: "true"
           allowed_non_write_users: "*"
+          # The app that opens the "lang sync" pull requests.
+          allowed_bots: iterniokjell
           prompt: |
             Review the translation changes in pull request #${{ github.event.pull_request.number }}.
 
@@ -185,7 +187,7 @@ jobs:
       issues: read
     env:
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-      REVIEW_FAILED: ${{ needs.review.outputs.ready != 'true' }}
+      REVIEW_FAILED: ${{ needs.review.result != 'success' }}
     steps:
       # The submit script, from the base branch like the workflow itself.
       - name: Check out the review scripts
@@ -195,7 +197,7 @@ jobs:
           persist-credentials: false
 
       - name: Get the review result
-        if: needs.review.outputs.ready == 'true'
+        if: needs.review.result == 'success'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: claude-review

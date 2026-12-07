@@ -57,11 +57,18 @@ module.exports = async ({ github, context, core, exec }) => {
   // plain fence at the start of a line, and never next to HTML, which can
   // stop GitHub from rendering it as code.
   const SUGGESTION = /(^```suggestion[ \t]*\n[\s\S]*?\n {0,3}`{3,}[ \t]*$)/gm;
-  const neutral = (text) => String(text)
+  // One kind of line break, so the regexes see lines as GitHub does.
+  const lf = (text) => String(text).replace(/\r\n?|\u2028|\u2029/g, '\n');
+  const neutral = (text) => lf(text)
     .replace(/@(?=[\w-])|#(?=\d)|\bGH(?=-\d)|github\.com(?=\/)/gi, '$&\u200b')
     .replace(/&(?=#?\w+;)/g, '&amp;');
-  const safeInline = (text) => /<[A-Za-z!\/?]/.test(text) ? neutral(text)
-    : String(text).split(SUGGESTION).map((part, i) => (i % 2 ? part : neutral(part))).join('');
+  const safeInline = (text) => {
+    const parts = lf(text).split(SUGGESTION);
+    // HTML around a suggestion can stop GitHub showing it as code; then
+    // leave the suggestion out rather than change what it would commit.
+    const html = parts.some((part, i) => i % 2 === 0 && /<[A-Za-z!\/?]/.test(part));
+    return parts.map((part, i) => (i % 2 ? (html ? '_(suggested fix left out)_' : part) : neutral(part))).join('');
+  };
   const code = (text) => `\`${neutral(String(text).replace(/[\u0000-\u001f\u007f]/g, '?').replace(/`/g, "'"))}\``;
   const list = (items, max = 30) => items.slice(0, max).join('\n') +
     (items.length > max ? `\n- … and ${items.length - max} more` : '');
@@ -104,31 +111,38 @@ module.exports = async ({ github, context, core, exec }) => {
     const username = context.payload.pull_request.user.login;
     try {
       const { data } = await github.rest.repos.getCollaboratorPermissionLevel({ ...context.repo, username });
-      sendBack = !['admin', 'maintain', 'write'].includes(data.permission);
+      sendBack = !(['admin', 'maintain', 'write'].includes(data.role_name) || ['admin', 'write'].includes(data.permission));
     } catch (error) {
-      core.warning(`Could not check ${username}'s access (${error.status}); treating them as an outside contributor.`);
-      sendBack = true;
+      const association = context.payload.pull_request.author_association;
+      core.warning(`Could not check ${username}'s access (${error.status}); going by their association (${association}).`);
+      sendBack = !['OWNER', 'MEMBER', 'COLLABORATOR'].includes(association);
     }
   }
-  // An approval a maintainer dismissed (not a push, not the bot) is
-  // only given again after new lines were reviewed.
+  // A verdict of the bot a maintainer dismissed (not a push, not the bot):
+  // an approval is only given again after new lines were reviewed, and a
+  // request for changes is not repeated for the same reason.
   let maintainerDismissed = false;
+  let maintainerLifted = false;
   if (decisive.at(-1)?.state === 'DISMISSED') {
     const events = await github.paginate(github.rest.issues.listEvents, {
       ...context.repo, issue_number: pull.pull_number, per_page: 100 });
     const dismissal = events.filter((e) => e.event === 'review_dismissed' &&
       e.dismissed_review?.review_id === decisive.at(-1).id).at(-1);
-    maintainerDismissed = !!dismissal && dismissal.actor?.login !== 'github-actions[bot]' &&
+    const byMaintainer = !!dismissal && dismissal.actor?.login !== 'github-actions[bot]' &&
       !dismissal.dismissed_review?.dismissal_commit_id;
+    maintainerDismissed = byMaintainer && dismissal.dismissed_review?.state === 'approved';
+    maintainerLifted = byMaintainer && dismissal.dismissed_review?.state === 'changes_requested';
   }
 
-  const problems = comments.length || overflow.length || stillOpen.length || result.verdict === 'request_changes';
+  const problems = comments.length || overflow.length || stillOpen.length ||
+    result.verdict === 'request_changes' || result.unlocated_problems;
   const event = sendBack ? 'REQUEST_CHANGES' : problems || unreviewed.length ? 'COMMENT' : 'APPROVE';
   const reason = require('crypto').createHash('sha1')
     .update(JSON.stringify({ unreviewed, sendBack, open: new Set([...flagged, ...stillOpen]).size })).digest('hex').slice(0, 16);
 
   const parts = [`**Claude translation review** (${mode}, ${scope.size} line(s) reviewed)`];
   if (result.summary) parts.push(neutral(result.summary).trim());
+  if (result.unlocated_problems && !comments.length) parts.push('Claude found a problem it could not put on a line; see the summary.');
   if (overflow.length) parts.push(`More problems:\n${list(overflow)}`);
   if (stillOpen.length) parts.push(`${stillOpen.length} problem(s) from an earlier review are not fixed yet.`);
   if (notes.length) parts.push(`Notes on lines outside this review (not counted as problems):\n${list(notes)}`);
@@ -149,10 +163,10 @@ module.exports = async ({ github, context, core, exec }) => {
   // nothing to review or nothing has changed since the last one.
   // For approvals, compare with what stands on GitHub, so one that a
   // new push dismissed is posted again.
-  const nothingToReview = !scope.size && !problems && !unreviewed.length && !previous.verdict;
+  const nothingToReview = !scope.size && !problems && !unreviewed.length && !previous.verdict && !standing && !blocking;
   // After a failed approval (Actions may not approve here) try again
   // whenever new lines were reviewed, in case the setting changed.
-  const stands = event === 'REQUEST_CHANGES' ? !!blocking
+  const stands = event === 'REQUEST_CHANGES' ? !!blocking || maintainerLifted
     : event === 'COMMENT' ? previous.verdict === 'COMMENT' && !standing && !blocking
     : !!standing || (!scope.size && (maintainerDismissed || (previous.verdict === 'APPROVE' && previous.approvalFallback)));
   const unchanged = !general && !comments.length && !overflow.length && !notes.length && stands && reason === previous.reason;
@@ -167,24 +181,33 @@ module.exports = async ({ github, context, core, exec }) => {
     const review = { ...pull, commit_id: head, event, body: parts.join('\n\n'), comments };
     let posted;
     try {
-      posted = (await github.rest.pulls.createReview(review)).data;
-    } catch (error) {
-      if (event === 'APPROVE' && error.status === 422 && /approve/i.test(error.message)) {
-        // GitHub Actions may not be allowed to approve pull requests
-        // (repository setting); leave the result as a comment instead.
-        // Other errors fail the run, so the next one tries again.
-        core.warning(`Approving failed (${error.status}); posting as a comment.`);
-        posted = (await github.rest.pulls.createReview({ ...review, event: 'COMMENT', body: `${review.body}\n\n✅ No problems found.` })).data;
-        approvalFallback = true;
-      } else {
-        // GitHub rejects the whole review if one inline comment can't be
-        // placed; post them in the body instead.
-        if (!comments.length) throw error;
-        core.warning(`Posting inline comments failed (${error.status}); listing them in the body.`);
-        const inline = listed;
-        posted = (await github.rest.pulls.createReview({ ...review, comments: [],
-          body: `${review.body}\n\nProblems:\n${list(inline, 50)}` })).data;
+      try {
+        posted = (await github.rest.pulls.createReview(review)).data;
+      } catch (error) {
+        if (event === 'APPROVE' && error.status === 422 && /approve/i.test(error.message)) {
+          // GitHub Actions may not be allowed to approve pull requests
+          // (repository setting); leave the result as a comment instead.
+          // Other errors fail the run, so the next one tries again.
+          core.warning(`Approving failed (${error.status}); posting as a comment.`);
+          posted = (await github.rest.pulls.createReview({ ...review, event: 'COMMENT', body: `${review.body}\n\n✅ No problems found.` })).data;
+          approvalFallback = true;
+        } else {
+          // GitHub rejects the whole review if one inline comment can't be
+          // placed; post them in the body instead.
+          if (!comments.length) throw error;
+          core.warning(`Posting inline comments failed (${error.status}); listing them in the body.`);
+          const inline = listed;
+          posted = (await github.rest.pulls.createReview({ ...review, comments: [],
+            body: `${review.body}\n\nProblems:\n${list(inline, 50)}` })).data;
+        }
       }
+    } catch (error) {
+      // Nothing could be posted: an approval must not stay on these commits.
+      if (standing && event !== 'APPROVE') {
+        await github.rest.pulls.dismissReview({ ...pull, review_id: standing.id,
+          message: 'Withdrawn by Claude review: the review of the latest changes could not be posted.' }).catch(() => {});
+      }
+      throw error;
     }
     // Withdraw the earlier approval only once the review explaining
     // why is up.

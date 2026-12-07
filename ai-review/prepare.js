@@ -25,10 +25,23 @@ module.exports = async ({ github, context, core, exec }) => {
   // Lines Claude may not see in full, or that hide a second entry.
   const MAX_LINE = 1000;
   // A trailing comma appears when a neighbouring key is added; it
-  // doesn't change the translation, so ignore it when comparing.
-  const fingerprint = (file, content) => {
+  // doesn't change the translation, so ignore it when comparing. The
+  // parent keys are part of it: the same line under another object can
+  // mean something else.
+  const fingerprint = (file, parents, content) => {
     const text = content.trim().replace(/,\s*$/, '').trim();
-    return text && crypto.createHash('sha1').update(`${file}\0${text}`).digest('hex').slice(0, 16);
+    return text && crypto.createHash('sha1').update(`${file}\0${parents}\0${text}`).digest('hex').slice(0, 16);
+  };
+  // The parent keys of every line of a pretty-printed JSON file.
+  const parentsByLine = (text) => {
+    const stack = [];
+    return text.split('\n').map((l) => {
+      const parents = stack.join('.');
+      const open = l.match(/^\s*"((?:[^"\\]|\\.)*)"\s*:\s*[{[]\s*$/);
+      if (open) stack.push(open[1]);
+      else if (/^\s*[}\]]/.test(l)) stack.pop();
+      return parents;
+    });
   };
 
   // Every line the pull request adds at <commit>, against the base branch.
@@ -41,6 +54,8 @@ module.exports = async ({ github, context, core, exec }) => {
     for (const file of files) {
       let line = 0;
       let inHunk = false;
+      const shown = await run(['show', `${commit}:${file}`], true);
+      const parents = parentsByLine(shown.exitCode === 0 ? shown.stdout : '');
       const diff = await git('diff', '-U0', '--no-color', '--no-ext-diff', base, commit, '--', file);
       for (const raw of diff.split('\n')) {
         const hunk = raw.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
@@ -48,7 +63,7 @@ module.exports = async ({ github, context, core, exec }) => {
           line = Number(hunk[1]);
           inHunk = true;
         } else if (inHunk && raw.startsWith('+')) {
-          const fp = fingerprint(file, raw.slice(1));
+          const fp = fingerprint(file, parents[line - 1] || '', raw.slice(1));
           if (fp) lines.push({ file, line, content: raw.slice(1), fp });
           line++;
         }
