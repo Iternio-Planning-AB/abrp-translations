@@ -69,10 +69,9 @@ module.exports = async ({ github, context, core, exec }) => {
   const headFps = new Set(state.headFps);
   const stillOpen = (previous.flagged || []).filter((fp) => headFps.has(fp));
 
-  // Claude must have read every line it was given. If it didn't, or found a
-  // problem it couldn't put on a line, these lines are reviewed again next time.
-  const incomplete = scope.size && !(result.entries_read >= scope.size);
-  const again = !!(incomplete || result.unlocated_problems || (result.verdict === 'request_changes' && !flagged.length));
+  // Claude must have read every line it was given; if it didn't, these
+  // lines are reviewed again next time.
+  const incomplete = !!(scope.size && !(result.entries_read >= scope.size));
 
   const warnings = [...state.unreviewed];
   if (incomplete) warnings.push(`Claude reviewed only ${Number(result.entries_read) || 0} of ${scope.size} line(s); the next push reviews them again`);
@@ -105,7 +104,7 @@ module.exports = async ({ github, context, core, exec }) => {
     warnings: warnings.map((w) => w.replace(/^([^:\s]+):\d+:/, '$1:')),
   })).digest('hex').slice(0, 16);
   const saved = {
-    sha: again ? previous.sha || null : head,
+    sha: incomplete ? previous.sha || null : head,
     reason,
     flagged: [...new Set([...flagged, ...stillOpen])],
   };

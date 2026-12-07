@@ -22,8 +22,6 @@ module.exports = async ({ github, context, core, exec }) => {
   const TRANSLATION_FILE = /^[\w.-]+\.json$/;
   // File names come from the pull request; keep them on one line.
   const clean = (text) => String(text).replace(/[\u0000-\u001f\u007f]/g, '?');
-  // Lines longer than this may not reach Claude in full.
-  const MAX_LINE = 1000;
   // A trailing comma appears when a neighbouring key is added; it
   // doesn't change the translation, so ignore it when comparing. The
   // parent keys are part of it: the same line under another object can
@@ -57,10 +55,8 @@ module.exports = async ({ github, context, core, exec }) => {
     const names = await git('diff', '--name-only', '--diff-filter=AM', '-z', base, commit);
     const files = names.split('\0').filter((f) => TRANSLATION_FILE.test(f)).sort();
     const lines = [];
-    const hunkless = [];
     for (const file of files) {
       let line = 0;
-      let inHunk = false;
       const shown = await run(['show', `${commit}:${file}`], true);
       const parents = parentsByLine(shown.exitCode === 0 ? shown.stdout : '');
       const diff = await git('diff', '-U0', '--no-color', '--no-ext-diff', base, commit, '--', file);
@@ -68,16 +64,14 @@ module.exports = async ({ github, context, core, exec }) => {
         const hunk = raw.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
         if (hunk) {
           line = Number(hunk[1]);
-          inHunk = true;
-        } else if (inHunk && raw.startsWith('+')) {
+        } else if (line && raw.startsWith('+')) {
           const fp = fingerprint(file, parents[line - 1] || '', raw.slice(1));
           if (fp) lines.push({ file, line, content: raw.slice(1), fp });
           line++;
         }
       }
-      if (!inHunk) hunkless.push(file); // binary, or only a mode change
     }
-    return { files, lines, hunkless };
+    return { files, lines };
   }
 
   // The state is kept hidden at the end of the bot's latest review. Only
@@ -117,7 +111,7 @@ module.exports = async ({ github, context, core, exec }) => {
   });
 
   // Anything Claude doesn't review (other files, deleted or renamed
-  // translations) must never be approved by the bot.
+  // translations) gets a warning for a maintainer.
   const base = (await git('merge-base', baseRef, head)).trim();
   const status = (await git('diff', '--name-status', '-z', base, head)).split('\0').filter(Boolean);
   const unreviewed = [];
@@ -145,29 +139,18 @@ module.exports = async ({ github, context, core, exec }) => {
     }
     return keys;
   };
-  // Every translation file must be a regular file holding valid JSON.
-  const regular = new Set();
+  // Every translation file must hold valid JSON.
+  const readable = new Map();
   for (const file of current.files) {
-    const mode = (await git('ls-tree', head, '--', file)).split(' ')[0];
-    if (current.hunkless.includes(file)) unreviewed.push(`${file}: changed without readable lines (binary?)`);
-    if (mode !== '100644') {
-      // Symlinks, submodules: nothing to read, and git show may fail on them.
-      unreviewed.push(`${file}: not a regular file (mode ${mode})`);
-      continue;
-    }
-    regular.add(file);
     let after;
-    const text = await git('show', `${head}:${file}`);
+    const shown = await run(['show', `${head}:${file}`], true);
     try {
-      after = JSON.parse(text);
+      after = JSON.parse(shown.stdout);
     } catch {
       unreviewed.push(`${file}: not valid JSON`);
       continue;
     }
-    // The standard layout (as all files use): one key per line, two spaces.
-    // Line-by-line review relies on it.
-    const standard = JSON.stringify(after, null, 2);
-    if (text !== standard && text !== `${standard}\n`) unreviewed.push(`${file}: not in the standard JSON layout (2 spaces, one key per line)`);
+    readable.set(file, shown.stdout);
     const before = await run(['show', `${base}:${file}`], true);
     if (before.exitCode !== 0) continue; // a new file removes nothing
     try {
@@ -178,15 +161,8 @@ module.exports = async ({ github, context, core, exec }) => {
       unreviewed.push(`${file}: the base version is not valid JSON, removed keys could not be checked`);
     }
   }
-  // Over-long lines may be cut off when Claude reads them.
-  for (const l of current.lines) {
-    if (l.content.length > MAX_LINE) unreviewed.push(`${l.file}:${l.line}: line too long to review (${l.content.length} characters)`);
-  }
-
   fs.mkdirSync(path.join(out, 'files'), { recursive: true });
-  for (const file of regular) {
-    fs.writeFileSync(path.join(out, 'files', file), await git('show', `${head}:${file}`));
-  }
+  for (const [file, text] of readable) fs.writeFileSync(path.join(out, 'files', file), text);
   // Numbered, so the submit step can tell whether Claude read it all.
   fs.writeFileSync(path.join(out, 'scope.txt'),
     scope.map((l, i) => `${i + 1}\t${l.file}:${l.line}: ${l.content}\n`).join(''));

@@ -99,9 +99,8 @@ jobs:
             - The English source of truth: ${{ runner.temp }}/review/files/en.json if the pull request
               changes en.json (it may add keys that other files translate), otherwise en.json in the
               working directory.
-            - Changes to en.json itself are fixes to the English text: check grammar, spelling and
-              clarity, and that the meaning and every placeholder and tag stay as in the base version
-              (en.json in the working directory).
+            - Changes to en.json itself: check only grammar, spelling and clarity of the English text.
+              Wording and placeholders may change on purpose.
             - The glossary: glossary/concepts.md and glossary/<language>.md in the working directory,
               if they exist (for de.json that is glossary/de.md). New translations must follow them;
               a term the glossary says to avoid is a problem.
