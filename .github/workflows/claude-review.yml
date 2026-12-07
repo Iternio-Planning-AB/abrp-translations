@@ -1,9 +1,13 @@
 name: Claude Review
 
 # Reviews translation changes with Claude (Sonnet) and submits a single pull
-# request review: approve, or comment with inline comments. The bot never
-# requests changes; if an earlier approval of its own no longer holds, it is
-# withdrawn until a later run approves again.
+# request review: approve, or comment with inline comments. It only requests
+# changes when someone without write access changes the review itself
+# (ai-review/ or this workflow). A verdict of its own that no longer holds is
+# withdrawn until a later run gives a new one.
+#
+# The scripts live in ai-review/ and always come from the base branch
+# checkout, never from the pull request.
 #
 # The first run reviews every changed line. Later pushes only get the lines
 # that are new or changed since the last reviewed commit, so lines that were
@@ -45,7 +49,7 @@ jobs:
     steps:
       # Base branch only. Never check out the pull request's head here.
       - name: Check out base branch
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           fetch-depth: 0
           # Claude can read files on the runner; keep the token off the disk.
@@ -66,172 +70,16 @@ jobs:
       - name: Work out what to review
         id: prepare
         if: steps.fetch.outputs.skip != 'true'
-        uses: actions/github-script@v8
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
         with:
           script: |
-            const fs = require('fs');
-            const path = require('path');
-            const crypto = require('crypto');
-            const { REVIEW_DIR: out, BASE_REF, HEAD_SHA: head } = process.env;
-            const baseRef = `origin/${BASE_REF}`;
-            const run = (args, ignoreReturnCode = false) =>
-              exec.getExecOutput('git', args, { silent: true, ignoreReturnCode });
-            const git = async (...args) => (await run(args)).stdout;
-            const gitOk = async (...args) => (await run(args, true)).exitCode === 0;
-
-            // Translation files only: <lang>.json in the repository root, as in
-            // de.json, pt-br.json or zh-CN.json. en.json is the source of truth,
-            // so a change to it always needs a maintainer.
-            const TRANSLATION_FILE = /^(?!en\.json$)[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*\.json$/;
-            // File names come from the pull request; keep them on one line.
-            const clean = (text) => String(text).replace(/[\u0000-\u001f\u007f]/g, '?');
-            // Lines Claude may not see in full, or that hide a second entry.
-            const MAX_LINE = 1000;
-            // A trailing comma appears when a neighbouring key is added; it
-            // doesn't change the translation, so ignore it when comparing.
-            const fingerprint = (file, content) => {
-              const text = content.trim().replace(/,\s*$/, '').trim();
-              return text && crypto.createHash('sha1').update(`${file}\0${text}`).digest('hex').slice(0, 16);
-            };
-
-            // Every line the pull request adds at <commit>, against the base branch.
-            async function prLines(commit) {
-              const base = (await git('merge-base', baseRef, commit)).trim();
-              const names = await git('diff', '--name-only', '--diff-filter=AM', '-z', base, commit);
-              const files = names.split('\0').filter((f) => TRANSLATION_FILE.test(f)).sort();
-              const lines = [];
-              const hunkless = [];
-              for (const file of files) {
-                let line = 0;
-                let inHunk = false;
-                const diff = await git('diff', '-U0', '--no-color', '--no-ext-diff', base, commit, '--', file);
-                for (const raw of diff.split('\n')) {
-                  const hunk = raw.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
-                  if (hunk) {
-                    line = Number(hunk[1]);
-                    inHunk = true;
-                  } else if (inHunk && raw.startsWith('+')) {
-                    const fp = fingerprint(file, raw.slice(1));
-                    if (fp) lines.push({ file, line, content: raw.slice(1), fp });
-                    line++;
-                  }
-                }
-                if (!inHunk) hunkless.push(file); // binary, or only a mode change
-              }
-              return { files, lines, hunkless };
-            }
-
-            // The state comment. Only a comment by our own bot in exactly the
-            // format this workflow writes counts (other workflows post as the
-            // same bot and may quote PR text), so nobody can forge a state
-            // that skips the review of their changes.
-            const comments = await github.paginate(github.rest.issues.listComments, {
-              ...context.repo, issue_number: context.payload.pull_request.number, per_page: 100,
-            });
-            const STATE = /^🤖 Claude has reviewed this pull request up to [0-9a-f]{7}\. [^\n<]*\n\n<!-- claude-review-state (\{[^\n]*\}) -->$/;
-            let commentId = null;
-            let previous = {};
-            for (const comment of comments) {
-              if (comment.user?.login !== 'github-actions[bot]') continue;
-              const match = (comment.body || '').match(STATE);
-              if (!match) continue;
-              try {
-                previous = JSON.parse(match[1]);
-                commentId = comment.id;
-                break;
-              } catch {}
-            }
-
-            // If the last reviewed commit is gone (for example after a force
-            // push), start over with a full review.
-            const last = previous.sha;
-            // A problem Claude reported without a line can't be tracked per
-            // line, so the next run reviews everything again.
-            const lastOk = !previous.general && /^[0-9a-f]{40}$/.test(last || '') &&
-              ((await gitOk('cat-file', '-e', `${last}^{commit}`)) || (await gitOk('fetch', '--no-tags', 'origin', last)));
-            if (!lastOk) previous = {};
-
-            const current = await prLines(head);
-            // Counted, not a set: the same line can appear in several nested
-            // objects, and a new copy still needs a review.
-            const reviewed = new Map();
-            for (const { fp } of lastOk ? (await prLines(last)).lines : []) reviewed.set(fp, (reviewed.get(fp) || 0) + 1);
-            const scope = current.lines.filter((l) => {
-              const left = reviewed.get(l.fp) || 0;
-              if (left) reviewed.set(l.fp, left - 1);
-              return !left;
-            });
-
-            // Anything Claude doesn't review (other files, deleted or renamed
-            // translations) must never be approved by the bot.
-            const base = (await git('merge-base', baseRef, head)).trim();
-            const status = (await git('diff', '--name-status', '-z', base, head)).split('\0').filter(Boolean);
-            const unreviewed = [];
-            for (let i = 0; i < status.length;) {
-              const code = status[i++];
-              const files = status.splice(i, /^[RC]/.test(code) ? 2 : 1);
-              if (!/^[AM]/.test(code) || !files.every((f) => TRANSLATION_FILE.test(f))) {
-                unreviewed.push(`${code[0]} ${files.map(clean).join(' → ')}`);
-              }
-            }
-            // Keys the PR removes from a translation file are not something
-            // Claude sees (it reviews added lines), so those need a maintainer too.
-            const flatten = (obj, prefix = '', keys = []) => {
-              for (const [key, value] of Object.entries(obj)) {
-                if (value && typeof value === 'object' && !Array.isArray(value)) flatten(value, `${prefix}${key}.`, keys);
-                else keys.push(`${prefix}${key}`);
-              }
-              return keys;
-            };
-            // Every translation file must be a regular file holding valid JSON.
-            for (const file of current.files) {
-              const mode = (await git('ls-tree', head, '--', file)).split(' ')[0];
-              if (mode !== '100644') unreviewed.push(`${file}: not a regular file (mode ${mode})`);
-              if (current.hunkless.includes(file)) unreviewed.push(`${file}: changed without readable lines (binary?)`);
-              let after;
-              try {
-                after = JSON.parse(await git('show', `${head}:${file}`));
-              } catch {
-                unreviewed.push(`${file}: not valid JSON`);
-                continue;
-              }
-              const before = await run(['show', `${base}:${file}`], true);
-              if (before.exitCode !== 0) continue; // a new file removes nothing
-              try {
-                const kept = new Set(flatten(after));
-                const removed = flatten(JSON.parse(before.stdout)).filter((key) => !kept.has(key));
-                if (removed.length) unreviewed.push(`${file}: ${removed.length} key(s) removed`);
-              } catch {
-                unreviewed.push(`${file}: the base version is not valid JSON, removed keys could not be checked`);
-              }
-            }
-            // Over-long lines may be cut off when Claude reads them, and a
-            // line with several keys can hide an entry behind another one.
-            for (const l of current.lines) {
-              if (l.content.length > MAX_LINE) unreviewed.push(`${l.file}:${l.line}: line too long to review (${l.content.length} characters)`);
-              else if ((l.content.match(/(?<!\\)"\s*:/g) || []).length > 1) unreviewed.push(`${l.file}:${l.line}: several keys on one line`);
-            }
-
-            fs.mkdirSync(path.join(out, 'files'), { recursive: true });
-            for (const file of current.files) {
-              fs.writeFileSync(path.join(out, 'files', file), await git('show', `${head}:${file}`));
-            }
-            // Numbered, so the submit step can tell whether Claude read it all.
-            fs.writeFileSync(path.join(out, 'scope.txt'),
-              scope.map((l, i) => `${i + 1}\t${l.file}:${l.line}: ${l.content}\n`).join(''));
-            const mode = lastOk ? 'incremental' : 'full';
-            fs.writeFileSync(path.join(out, 'state.json'), JSON.stringify({
-              commentId, previous, mode, scope, unreviewed, headFps: current.lines.map((l) => l.fp),
-            }));
-
-            core.info(`${mode} review, ${scope.length} line(s) in scope, ${unreviewed.length} file(s) not reviewed`);
-            core.setOutput('mode', mode);
-            core.setOutput('lines', String(scope.length));
+            const run = require(`${process.env.GITHUB_WORKSPACE}/ai-review/prepare.js`);
+            return run({ github, context, core, exec });
 
       - name: Review with Claude
         id: claude
         if: steps.prepare.outcome == 'success' && steps.prepare.outputs.lines != '0'
-        uses: anthropics/claude-code-action@v1
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -296,7 +144,7 @@ jobs:
         if: >-
           !cancelled() && steps.prepare.outcome == 'success' &&
           (steps.claude.outcome == 'success' || steps.claude.outcome == 'skipped')
-        uses: actions/github-script@v8
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
         env:
           CLAUDE_OUTPUT: ${{ steps.claude.outputs.structured_output }}
           # Only used to make sure no secret ends up in a posted review.
@@ -304,31 +152,12 @@ jobs:
           SECRET_GITHUB: ${{ github.token }}
         with:
           script: |
-            const fs = require('fs');
-            const path = require('path');
-            const raw = process.env.CLAUDE_OUTPUT || '{}';
-            // Backstop: never pass on anything that looks like a secret, also
-            // not encoded, reversed or split up.
-            const squash = (text) => text.replace(/[^A-Za-z0-9]/g, '');
-            const plain = squash(raw);
-            const reversed = [...plain].reverse().join('');
-            const leaked = [process.env.SECRET_ANTHROPIC, process.env.SECRET_GITHUB].filter((s) => s && s.length >= 16).some((secret) => {
-              const forms = [squash(secret)];
-              for (const k of [0, 1, 2]) {
-                const b64 = Buffer.from(secret.slice(k)).toString('base64');
-                forms.push(squash(b64.slice(4, -4)), squash(Buffer.from(secret.slice(k)).toString('hex').slice(4, -4)));
-              }
-              return forms.some((f) => f.length >= 12 && (plain.includes(f) || reversed.includes(f)));
-            });
-            if (leaked || /sk-ant-|gh[opsur]_[A-Za-z0-9]{20}/.test(raw)) {
-              return core.setFailed('Claude output contains what looks like a secret; no review submitted.');
-            }
-            fs.writeFileSync(path.join(process.env.REVIEW_DIR, 'result.json'), raw);
-            core.setOutput('ready', 'true');
+            const run = require(`${process.env.GITHUB_WORKSPACE}/ai-review/check-output.js`);
+            return run({ github, context, core, exec });
 
       - name: Hand over to the submit job
         if: steps.save.outputs.ready == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: claude-review
           path: |
@@ -338,192 +167,39 @@ jobs:
 
   submit:
     needs: review
-    if: needs.review.outputs.ready == 'true'
+    # Also after a failed review job, to withdraw an approval of the bot's
+    # own that would otherwise stay on commits nobody reviewed.
+    if: >-
+      !cancelled() &&
+      (needs.review.outputs.ready == 'true' || needs.review.result == 'failure')
     runs-on: ubuntu-latest
-    # Only trusted code from the base branch runs here; no checkout, no Claude.
+    # Only trusted code from the base branch runs here; no pull request files, no Claude.
     permissions:
+      contents: read
       pull-requests: write
       issues: read
     env:
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      REVIEW_FAILED: ${{ needs.review.outputs.ready != 'true' }}
     steps:
+      # The submit script, from the base branch like the workflow itself.
+      - name: Check out the review scripts
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: ai-review
+          persist-credentials: false
+
       - name: Get the review result
-        uses: actions/download-artifact@v4
+        if: needs.review.outputs.ready == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: claude-review
           path: ${{ runner.temp }}/review
 
       - name: Submit review
-        uses: actions/github-script@v8
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
         with:
           script: |
-            const fs = require('fs');
-            const path = require('path');
-            const head = process.env.HEAD_SHA;
-            const out = path.join(process.env.RUNNER_TEMP, 'review');
-            const state = JSON.parse(fs.readFileSync(path.join(out, 'state.json'), 'utf8'));
-            const { previous, mode } = state;
-            const scope = new Map(state.scope.map((l) => [`${l.file}:${l.line}`, l]));
-            const pull = { ...context.repo, pull_number: context.payload.pull_request.number };
+            const run = require(`${process.env.GITHUB_WORKSPACE}/ai-review/submit.js`);
+            return run({ github, context, core, exec });
 
-            // A re-run, or a run that waited in the queue, must not review (or
-            // approve) a commit that is no longer the pull request's head.
-            const live = (await github.rest.pulls.get(pull)).data;
-            if (live.head.sha !== head) {
-              return core.info(`${head.slice(0, 7)} is no longer the head (${live.head.sha.slice(0, 7)}); the run for that commit reviews it.`);
-            }
-
-            let result = {};
-            if (scope.size) {
-              result = JSON.parse(fs.readFileSync(path.join(out, 'result.json'), 'utf8'));
-              if (!result.verdict) return core.setFailed('Claude returned no verdict; no review submitted.');
-            }
-            // Claude must have read every line it was given.
-            const incomplete = scope.size && !(result.entries_read >= scope.size);
-            const unreviewed = [...state.unreviewed];
-            if (incomplete) unreviewed.push(`Claude reviewed only ${Number(result.entries_read) || 0} of ${scope.size} line(s); the next run reviews everything again`);
-
-            // Text from the pull request (file names, and Claude's words, which
-            // translations can steer) must not ping people or link other
-            // issues through the bot. Everything is escaped, code included,
-            // except ```suggestion blocks, which must stay byte-exact (GitHub
-            // doesn't notify from inside them).
-            const SUGGESTION = /(^ {0,3}```suggestion[^\n]*\n[\s\S]*?\n {0,3}`{3,}[ \t]*$)/m;
-            const neutral = (text) => text
-              .replace(/@(?=[\w-])|#(?=\d)|\bGH(?=-\d)|github\.com(?=\/)/gi, '$&\u200b')
-              .replace(/&(?=#?\w+;)/g, '&amp;');
-            const safe = (text) => String(text).split(new RegExp(SUGGESTION.source, 'gm'))
-              .map((part, i) => (i % 2 ? part : neutral(part))).join('');
-            const code = (text) => `\`${neutral(String(text).replace(/[\u0000-\u001f\u007f]/g, '?').replace(/`/g, "'"))}\``;
-            const list = (items, max = 30) => items.slice(0, max).join('\n') +
-              (items.length > max ? `\n- … and ${items.length - max} more` : '');
-
-            // Inline comments only on lines that were in scope. Remarks on
-            // other lines are listed in the body but don't count as problems,
-            // so lines that were already reviewed don't get a second verdict.
-            const comments = [];
-            const overflow = [];
-            const notes = [];
-            for (const item of result.comments || []) {
-              const body = safe(item.body || '').trim();
-              if (!body) continue;
-              const key = `${item.path}:${item.line}`;
-              if (!scope.has(key)) notes.push(`- ${code(key)}: ${body}`);
-              else if (comments.length < 50) comments.push({ path: item.path, line: item.line, side: 'RIGHT', body });
-              else overflow.push(`- ${code(key)}: ${body}`);
-            }
-            const flagged = (result.comments || []).map((c) => scope.get(`${c.path}:${c.line}`)?.fp).filter(Boolean);
-            // A problem that isn't tied to a line in scope can't be tracked, so
-            // it is always posted and the next run reviews everything again.
-            const general = !!(scope.size && (incomplete || result.unlocated_problems ||
-              (result.verdict === 'request_changes' && (!flagged.length || notes.length))));
-            // Problems flagged earlier stay open until their line changes.
-            const headFps = new Set(state.headFps);
-            const stillOpen = (previous.flagged || []).filter((fp) => headFps.has(fp));
-
-            // The bot only ever approves or comments; it never requests
-            // changes. When an approval of its own no longer holds, it is
-            // withdrawn (dismissed) until a later run approves again.
-            const reviews = await github.paginate(github.rest.pulls.listReviews, { ...pull, per_page: 100 });
-            const decisive = reviews.filter((r) => r.user?.login === 'github-actions[bot]' &&
-              ['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state));
-            const standing = decisive.at(-1)?.state === 'APPROVED' ? decisive.at(-1) : null;
-            // An approval a maintainer dismissed (not a push, not the bot) is
-            // only given again after new lines were reviewed.
-            let maintainerDismissed = false;
-            if (decisive.at(-1)?.state === 'DISMISSED') {
-              const events = await github.paginate(github.rest.issues.listEvents, {
-                ...context.repo, issue_number: pull.pull_number, per_page: 100 });
-              const dismissal = events.filter((e) => e.event === 'review_dismissed' &&
-                e.dismissed_review?.review_id === decisive.at(-1).id).at(-1);
-              maintainerDismissed = !!dismissal && dismissal.actor?.login !== 'github-actions[bot]' &&
-                !dismissal.dismissed_review?.dismissal_commit_id;
-            }
-
-            const problems = comments.length || overflow.length || stillOpen.length || result.verdict === 'request_changes';
-            const event = problems || unreviewed.length ? 'COMMENT' : 'APPROVE';
-            const reason = require('crypto').createHash('sha1')
-              .update(JSON.stringify({ unreviewed, open: new Set([...flagged, ...stillOpen]).size })).digest('hex').slice(0, 16);
-
-            const parts = [`**Claude translation review** (${mode}, ${scope.size} line(s) reviewed)`];
-            if (result.summary) parts.push(safe(result.summary).trim());
-            if (overflow.length) parts.push(`More problems:\n${list(overflow)}`);
-            if (stillOpen.length) parts.push(`${stillOpen.length} problem(s) from an earlier review are not fixed yet.`);
-            if (notes.length) parts.push(`Notes on lines outside this review (not counted as problems):\n${list(notes)}`);
-            if (unreviewed.length) {
-              parts.push('This pull request also has changes that are not reviewed automatically, ' +
-                `so a maintainer needs to look at it:\n${list(unreviewed.map((f) => `- ${code(f)}`))}`);
-            }
-            const withdraw = event === 'COMMENT' && standing;
-            if (withdraw) parts.push('The earlier approval is withdrawn until this is sorted out.');
-
-            // One review (one notification) per run, and none when there is
-            // nothing to review or nothing has changed since the last one.
-            // For approvals, compare with what stands on GitHub, so one that a
-            // new push dismissed is posted again.
-            const nothingToReview = !scope.size && !problems && !unreviewed.length && !previous.verdict;
-            // After a failed approval (Actions may not approve here) try again
-            // whenever new lines were reviewed, in case the setting changed.
-            const stands = event === 'COMMENT' ? previous.verdict === 'COMMENT' && !standing
-              : !!standing || (!scope.size && (maintainerDismissed || (previous.verdict === 'APPROVE' && previous.approvalFallback)));
-            const unchanged = !general && !comments.length && !overflow.length && !notes.length && stands && reason === previous.reason;
-            let approvalFallback = false;
-            if (nothingToReview || unchanged) {
-              core.info(nothingToReview ? 'No translation lines to review.' : `The last review (${event}) still stands.`);
-              approvalFallback = !!previous.approvalFallback;
-            } else {
-              const review = { ...pull, commit_id: head, event, body: parts.join('\n\n'), comments };
-              let posted;
-              try {
-                posted = (await github.rest.pulls.createReview(review)).data;
-              } catch (error) {
-                if (event === 'APPROVE' && error.status === 422 && /approve/i.test(error.message)) {
-                  // GitHub Actions may not be allowed to approve pull requests
-                  // (repository setting); leave the result as a comment instead.
-                  // Other errors fail the run, so the next one tries again.
-                  core.warning(`Approving failed (${error.status}); posting as a comment.`);
-                  posted = (await github.rest.pulls.createReview({ ...review, event: 'COMMENT', body: `${review.body}\n\n✅ No problems found.` })).data;
-                  approvalFallback = true;
-                } else {
-                  // GitHub rejects the whole review if one inline comment can't be
-                  // placed; post them in the body instead.
-                  if (!comments.length) throw error;
-                  core.warning(`Posting inline comments failed (${error.status}); listing them in the body.`);
-                  const inline = comments.map((c) => `- ${code(`${c.path}:${c.line}`)}: ${c.body}`);
-                  posted = (await github.rest.pulls.createReview({ ...review, comments: [],
-                    body: `${review.body}\n\nProblems:\n${list(inline, 50)}` })).data;
-                }
-              }
-              // Withdraw the earlier approval only once the review explaining
-              // why is up.
-              if (withdraw) {
-                try {
-                  await github.rest.pulls.dismissReview({ ...pull, review_id: standing.id,
-                    message: 'Withdrawn by Claude review: new changes need another look.' });
-                } catch (error) {
-                  core.warning(`Could not withdraw the earlier approval (${error.status}).`);
-                  try {
-                    await github.rest.pulls.updateReview({ ...pull, review_id: posted.id, body: posted.body
-                      .replace('The earlier approval is withdrawn until this is sorted out.',
-                        '⚠️ The earlier approval could not be withdrawn automatically; a maintainer needs to dismiss it.') });
-                  } catch (updateError) {
-                    core.warning(`Could not update the review either (${updateError.status}); a maintainer needs to dismiss the approval.`);
-                  }
-                }
-              }
-            }
-
-            const saved = {
-              sha: head, verdict: nothingToReview ? null : event, reason, approvalFallback,
-              flagged: [...new Set([...flagged, ...stillOpen])],
-              general,
-            };
-            const text = `🤖 Claude has reviewed this pull request up to ${head.slice(0, 7)}. ` +
-              'Later pushes get a review of the new or changed lines only. ' +
-              'Delete this comment to get a full review on the next push.' +
-              `\n\n<!-- claude-review-state ${JSON.stringify(saved)} -->`;
-            if (state.commentId) {
-              await github.rest.issues.updateComment({ ...context.repo, comment_id: state.commentId, body: text });
-            } else {
-              await github.rest.issues.createComment({ ...context.repo, issue_number: pull.pull_number, body: text });
-            }
