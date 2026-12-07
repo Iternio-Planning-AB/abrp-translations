@@ -22,7 +22,7 @@ module.exports = async ({ github, context, core, exec }) => {
   const TRANSLATION_FILE = /^[\w.-]+\.json$/;
   // File names come from the pull request; keep them on one line.
   const clean = (text) => String(text).replace(/[\u0000-\u001f\u007f]/g, '?');
-  // Lines Claude may not see in full, or that hide a second entry.
+  // Lines longer than this may not reach Claude in full.
   const MAX_LINE = 1000;
   // A trailing comma appears when a neighbouring key is added; it
   // doesn't change the translation, so ignore it when comparing. The
@@ -36,7 +36,7 @@ module.exports = async ({ github, context, core, exec }) => {
   // array the position counts too: for month names it is the meaning.
   const parentsByLine = (text) => {
     const stack = [];
-    const path = () => stack.map((s) => s.key).join('.');
+    const path = () => JSON.stringify(stack.map((s) => s.key));
     return text.split('\n').map((l) => {
       if (/^\s*[}\]]/.test(l)) {
         stack.pop();
@@ -45,7 +45,7 @@ module.exports = async ({ github, context, core, exec }) => {
       const top = stack.at(-1);
       const keyed = l.match(/^\s*"((?:[^"\\]|\\.)*)"\s*:/);
       const key = top?.array ? String(top.next++) : keyed?.[1];
-      const parents = top?.array ? [path(), key].filter(Boolean).join('.') : path();
+      const parents = top?.array ? JSON.stringify([...stack.map((s) => s.key), key]) : path();
       if (key !== undefined && /[{[]\s*$/.test(l)) stack.push({ key, array: /\[\s*$/.test(l), next: 0 });
       return parents;
     });
@@ -80,23 +80,21 @@ module.exports = async ({ github, context, core, exec }) => {
     return { files, lines, hunkless };
   }
 
-  // The state comment. Only a comment by our own bot in exactly the
-  // format this workflow writes counts (other workflows post as the
-  // same bot and may quote PR text), so nobody can forge a state
-  // that skips the review of their changes.
-  const comments = await github.paginate(github.rest.issues.listComments, {
-    ...context.repo, issue_number: context.payload.pull_request.number, per_page: 100,
+  // The state is kept hidden at the end of the bot's latest review. Only
+  // this workflow posts reviews as github-actions[bot], and the marker is
+  // always the last line, so text quoted from the pull request can't fake it.
+  const reviews = await github.paginate(github.rest.pulls.listReviews, {
+    ...context.repo, pull_number: context.payload.pull_request.number, per_page: 100,
   });
-  const STATE = /^🤖 Claude has reviewed this pull request up to [0-9a-f]{7}\. [^\n<]*\n\n<!-- claude-review-state (\{[^\n]*\}) -->$/;
-  let commentId = null;
+  const STATE = /\n<!-- claude-review-state (\{[^\n]*\}) -->$/;
+  let stateReview = null;
   let previous = {};
-  for (const comment of comments) {
-    if (comment.user?.login !== 'github-actions[bot]') continue;
-    const match = (comment.body || '').match(STATE);
+  for (const review of reviews.filter((r) => r.user?.login === 'github-actions[bot]').reverse()) {
+    const match = (review.body || '').match(STATE);
     if (!match) continue;
     try {
       previous = JSON.parse(match[1]);
-      commentId = comment.id;
+      stateReview = { id: review.id, body: review.body };
       break;
     } catch {}
   }
@@ -104,11 +102,8 @@ module.exports = async ({ github, context, core, exec }) => {
   // If the last reviewed commit is gone (for example after a force
   // push), start over with a full review.
   const last = previous.sha;
-  // A problem Claude reported without a line can't be tracked per
-  // line, so the next run reviews everything again.
-  const lastOk = !previous.general && /^[0-9a-f]{40}$/.test(last || '') &&
+  const lastOk = /^[0-9a-f]{40}$/.test(last || '') &&
     ((await gitOk('cat-file', '-e', `${last}^{commit}`)) || (await gitOk('fetch', '--no-tags', 'origin', last)));
-  if (!lastOk) previous = {};
 
   const current = await prLines(head);
   // Counted, not a set: the same line can appear in several nested
@@ -130,9 +125,11 @@ module.exports = async ({ github, context, core, exec }) => {
   // workflow or action: only internal contributors may change those.
   const REVIEW_FILES = /^(ai-review\/|\.github\/(workflows|actions)\/)/;
   const reviewFiles = [];
-  for (let i = 0; i < status.length;) {
-    const code = status[i++];
-    const files = status.splice(i, /^[RC]/.test(code) ? 2 : 1);
+  for (let i = 0; i < status.length; ) {
+    const code = status[i];
+    const count = /^[RC]/.test(code) ? 2 : 1; // renames and copies list two names
+    const files = status.slice(i + 1, i + 1 + count);
+    i += 1 + count;
     if (!/^[AM]/.test(code) || !files.every((f) => TRANSLATION_FILE.test(f))) {
       unreviewed.push(`${code[0]} ${files.map(clean).join(' → ')}`);
     }
@@ -160,12 +157,17 @@ module.exports = async ({ github, context, core, exec }) => {
     }
     regular.add(file);
     let after;
+    const text = await git('show', `${head}:${file}`);
     try {
-      after = JSON.parse(await git('show', `${head}:${file}`));
+      after = JSON.parse(text);
     } catch {
       unreviewed.push(`${file}: not valid JSON`);
       continue;
     }
+    // The standard layout (as all files use): one key per line, two spaces.
+    // Line-by-line review relies on it.
+    const standard = JSON.stringify(after, null, 2);
+    if (text !== standard && text !== `${standard}\n`) unreviewed.push(`${file}: not in the standard JSON layout (2 spaces, one key per line)`);
     const before = await run(['show', `${base}:${file}`], true);
     if (before.exitCode !== 0) continue; // a new file removes nothing
     try {
@@ -176,32 +178,9 @@ module.exports = async ({ github, context, core, exec }) => {
       unreviewed.push(`${file}: the base version is not valid JSON, removed keys could not be checked`);
     }
   }
-  // Over-long lines may be cut off when Claude reads them, and a
-  // line with several keys can hide an entry behind another one.
-  // Keys are counted as strings followed by a colon, outside any string.
-  const keyCount = (line) => {
-    let count = 0;
-    let inString = false;
-    let closed = false;
-    for (let i = 0; i < line.length; i++) {
-      const c = line[i];
-      if (inString) {
-        if (c === '\\') i++;
-        else if (c === '"') { inString = false; closed = true; }
-      } else if (c === '"') {
-        inString = true;
-      } else if (c === ':' && closed) {
-        count++;
-        closed = false;
-      } else if (!/\s/.test(c)) {
-        closed = false;
-      }
-    }
-    return count;
-  };
+  // Over-long lines may be cut off when Claude reads them.
   for (const l of current.lines) {
     if (l.content.length > MAX_LINE) unreviewed.push(`${l.file}:${l.line}: line too long to review (${l.content.length} characters)`);
-    else if (keyCount(l.content) > 1) unreviewed.push(`${l.file}:${l.line}: several keys on one line`);
   }
 
   fs.mkdirSync(path.join(out, 'files'), { recursive: true });
@@ -213,7 +192,7 @@ module.exports = async ({ github, context, core, exec }) => {
     scope.map((l, i) => `${i + 1}\t${l.file}:${l.line}: ${l.content}\n`).join(''));
   const mode = lastOk ? 'incremental' : 'full';
   fs.writeFileSync(path.join(out, 'state.json'), JSON.stringify({
-    commentId, previous, mode, scope, unreviewed, reviewFiles, headFps: current.lines.map((l) => l.fp),
+    stateReview, previous, mode, scope, unreviewed, reviewFiles, headFps: current.lines.map((l) => l.fp),
   }));
 
   core.info(`${mode} review, ${scope.length} line(s) in scope, ${unreviewed.length} file(s) not reviewed`);
