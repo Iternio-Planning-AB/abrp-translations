@@ -32,14 +32,21 @@ module.exports = async ({ github, context, core, exec }) => {
     const text = content.trim().replace(/,\s*$/, '').trim();
     return text && crypto.createHash('sha1').update(`${file}\0${parents}\0${text}`).digest('hex').slice(0, 16);
   };
-  // The parent keys of every line of a pretty-printed JSON file.
+  // The parent keys of every line of a pretty-printed JSON file. Inside an
+  // array the position counts too: for month names it is the meaning.
   const parentsByLine = (text) => {
     const stack = [];
+    const path = () => stack.map((s) => s.key).join('.');
     return text.split('\n').map((l) => {
-      const parents = stack.join('.');
-      const open = l.match(/^\s*"((?:[^"\\]|\\.)*)"\s*:\s*[{[]\s*$/);
-      if (open) stack.push(open[1]);
-      else if (/^\s*[}\]]/.test(l)) stack.pop();
+      if (/^\s*[}\]]/.test(l)) {
+        stack.pop();
+        return path();
+      }
+      const top = stack.at(-1);
+      const keyed = l.match(/^\s*"((?:[^"\\]|\\.)*)"\s*:/);
+      const key = top?.array ? String(top.next++) : keyed?.[1];
+      const parents = top?.array ? [path(), key].filter(Boolean).join('.') : path();
+      if (key !== undefined && /[{[]\s*$/.test(l)) stack.push({ key, array: /\[\s*$/.test(l), next: 0 });
       return parents;
     });
   };
@@ -135,7 +142,8 @@ module.exports = async ({ github, context, core, exec }) => {
   // Claude sees (it reviews added lines), so those need a maintainer too.
   const flatten = (obj, prefix = '', keys = []) => {
     for (const [key, value] of Object.entries(obj)) {
-      if (value && typeof value === 'object' && !Array.isArray(value)) flatten(value, `${prefix}${key}.`, keys);
+      // Arrays by position, so a shorter array counts as a removed key.
+      if (value && typeof value === 'object') flatten(value, `${prefix}${key}.`, keys);
       else keys.push(`${prefix}${key}`);
     }
     return keys;

@@ -66,7 +66,9 @@ module.exports = async ({ github, context, core, exec }) => {
     const parts = lf(text).split(SUGGESTION);
     // HTML around a suggestion can stop GitHub showing it as code; then
     // leave the suggestion out rather than change what it would commit.
-    const html = parts.some((part, i) => i % 2 === 0 && /<[A-Za-z!\/?]/.test(part));
+    // Only HTML that starts a line can open an HTML block; `<url>` in a
+    // sentence can't.
+    const html = parts.some((part, i) => i % 2 === 0 && /(^|\n) {0,3}<[A-Za-z!\/?]/.test(part));
     return parts.map((part, i) => (i % 2 ? (html ? '_(suggested fix left out)_' : part) : neutral(part))).join('');
   };
   const code = (text) => `\`${neutral(String(text).replace(/[\u0000-\u001f\u007f]/g, '?').replace(/`/g, "'"))}\``;
@@ -134,11 +136,19 @@ module.exports = async ({ github, context, core, exec }) => {
     maintainerLifted = byMaintainer && dismissal.dismissed_review?.state === 'changes_requested';
   }
 
+  // A maintainer dismissed an approval: hold off approving until new lines
+  // are reviewed, also across other verdicts in between.
+  const held = !scope.size && (maintainerDismissed || !!previous.hold);
   const problems = comments.length || overflow.length || stillOpen.length ||
     result.verdict === 'request_changes' || result.unlocated_problems;
-  const event = sendBack ? 'REQUEST_CHANGES' : problems || unreviewed.length ? 'COMMENT' : 'APPROVE';
+  // A request for changes a maintainer dismissed is not made again; the
+  // files stay listed for a maintainer.
+  const requestChanges = sendBack && !maintainerLifted;
+  const event = requestChanges ? 'REQUEST_CHANGES' : problems || unreviewed.length ? 'COMMENT' : 'APPROVE';
+  // Line numbers left out, so lines that only moved don't count as a change.
+  const reasons = unreviewed.map((u) => u.replace(/^([^:\s]+):\d+:/, '$1:'));
   const reason = require('crypto').createHash('sha1')
-    .update(JSON.stringify({ unreviewed, sendBack, open: new Set([...flagged, ...stillOpen]).size })).digest('hex').slice(0, 16);
+    .update(JSON.stringify({ reasons, requestChanges, open: new Set([...flagged, ...stillOpen]).size })).digest('hex').slice(0, 16);
 
   const parts = [`**Claude translation review** (${mode}, ${scope.size} line(s) reviewed)`];
   if (result.summary) parts.push(neutral(result.summary).trim());
@@ -150,7 +160,7 @@ module.exports = async ({ github, context, core, exec }) => {
     parts.push('This pull request also has changes that are not reviewed automatically, ' +
       `so a maintainer needs to look at it:\n${list(unreviewed.map((f) => `- ${code(f)}`))}`);
   }
-  if (sendBack) {
+  if (requestChanges) {
     parts.push('**Changes requested:** changes to the AI review and to GitHub Actions are only allowed for internal contributors. ' +
       `Please take these changes out of this pull request:\n${list(state.reviewFiles.map((f) => `- ${code(f)}`))}`);
   }
@@ -168,14 +178,16 @@ module.exports = async ({ github, context, core, exec }) => {
   // whenever new lines were reviewed, in case the setting changed.
   const stands = event === 'REQUEST_CHANGES' ? !!blocking || maintainerLifted
     : event === 'COMMENT' ? previous.verdict === 'COMMENT' && !standing && !blocking
-    : !!standing || (!scope.size && (maintainerDismissed || (previous.verdict === 'APPROVE' && previous.approvalFallback)));
+    : !!standing || (!scope.size && (held || (previous.verdict === 'APPROVE' && previous.approvalFallback)));
   const unchanged = !general && !comments.length && !overflow.length && !notes.length && stands && reason === previous.reason;
   // After a maintainer dismissed the approval, approve again only once new
   // lines were reviewed, whatever else changed in between.
-  const holdApproval = event === 'APPROVE' && maintainerDismissed && !scope.size;
+  const holdApproval = event === 'APPROVE' && held;
   let approvalFallback = false;
   if (nothingToReview || unchanged || holdApproval) {
-    core.info(nothingToReview ? 'No translation lines to review.' : `The last review (${event}) still stands.`);
+    core.info(nothingToReview ? 'No translation lines to review.'
+      : holdApproval ? 'Not approving: a maintainer dismissed the approval, and no new lines were reviewed since.'
+      : `The last review (${event}) still stands.`);
     approvalFallback = !!previous.approvalFallback;
   } else {
     const review = { ...pull, commit_id: head, event, body: parts.join('\n\n'), comments };
@@ -240,6 +252,7 @@ module.exports = async ({ github, context, core, exec }) => {
     sha: head, verdict: nothingToReview ? null : event, reason, approvalFallback,
     flagged: [...new Set([...flagged, ...stillOpen])],
     general,
+    hold: held,
   };
   const text = `🤖 Claude has reviewed this pull request up to ${head.slice(0, 7)}. ` +
     'Later pushes get a review of the new or changed lines only. ' +
