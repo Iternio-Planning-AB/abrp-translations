@@ -8,80 +8,88 @@ term for each concept, plus register and writing conventions.
 Informal **du** throughout (no *De/Deres*), including legal and consent text. Labels aimed at
 companies carry no pronoun.
 
-- Full sentences to the user: plain imperative ("Vælg dit køretøj", "Tjek din internetforbindelse").
-  Do not add *venligst*, never put it first ("Venligst log ind"), and do not use *bedes du*.
-- Buttons, labels, menu items: **imperative stem** ("Gem", "Slet", "Vis mere", "Kontakt support",
+- Full sentences to the user: plain imperative ("Vælg dit køretøj", "Kontrollér
+  internetforbindelsen, og prøv igen"). Do not add *venligst*, and avoid *bedes du*.
+- Buttons, labels, menu items: **imperative stem** ("Gem", "Slet", "Rediger", "Accepter",
   "Prøv igen", "Åbn indstillinger") or a noun phrase ("Start kørsel"). Never the infinitive
-  ("Ignorere", "Sortere", "Køre hertil"). "Åbn" (verb), not "Åben" (adjective).
-- In-progress status: present tense ("Indlæser", "Gemmer", "Forbinder...", "Planlægger..."), not a
-  noun ("Sletning af ...", "Beregning af ...") and not an imperative.
-- Speaker: **vi** where English says "we" ("Vi kunne ikke beregne din plan"); keep "ABRP" as the
+  ("Ignorere", "Sortere"). "Åbn" (verb), not "Åben" (adjective).
+- In-progress status: present tense ("Indlæser", "Gemmer", "Opretter forbindelse...",
+  "Planlægger..."), not a noun ("Sletning af ...", "Beregning af ...") and not an imperative.
+- Speaker: **vi** where English says "we" ("Vi kunne ikke beregne din rute"); keep "ABRP" as the
   subject only where English does.
-- Turn-by-turn `direction_*` strings are left unchanged.
 
 ## Terms
 
 | English | Use | Avoid |
 | --- | --- | --- |
-| charger, charging station (site) | **oplader** (pl. opladere) | lader, ladestation |
-| stall | **ladepunkt** | ladestander, ladebås, lader, plads, Stall |
+| charger, charging station (site) | **lader** (pl. ladere; laderen): "Bedøm lader", "Ladere langs ruten", "Laderdetaljer"; **ladestation** only where English says charging station/location | oplader (as a noun) |
+| stall | **ladeplads** (pl. ladepladser): "Mindste antal ladepladser" | ladepunkt, ladestander, ladebås, Stall |
 | plug type, connector | **stik**, **stiktype** | opladertype |
 | outlet | **stik** ("Hvilket stik") | forretning |
 | charging network | **netværk**; heading: **Ladenetværk** | Lade netværk |
 | internet connection | **internetforbindelse** | netværk |
 | charge card | **ladekort** | betalingskort, opladningskort, Charge Card |
-| charge (one session) | **opladning** (pl. opladninger) | ladestop, opkrævning |
-| charging, to charge | **opladning**, **oplade / lade op**; status **Lader** | ladning |
+| charge (one session) | **opladning** (pl. opladninger): "Ingen nylige opladninger" | ladestop, opkrævning |
+| charging, to charge | **opladning**, **oplade**; live status **Oplader** ("Oplader: {{soc}}%"); compounds with **lade-**: ladetid, ladepriser, ladescore | ladning |
 | charge stop | **ladestop** (pl. ladestop) | opladningsstop |
-| waypoint | **delmål** (pl. delmål; delmålet, delmålene): "Tilføj delmål" | viapunkt, vejpunkt, waypoint, plads |
-| guidepoint (route-shaping point, `add_guidepoint`) | **rutepunkt** ("Tilføj rutepunkt"), kept apart from delmål | delmål |
-| plan (route plan) | **plan** (planen, planer); **planindstillinger** | rute |
-| route | **rute** | |
+| waypoint | **via-punkt** (pl. via-punkter; via-punktet): "Tilføj via-punkt", "Indstillinger for via-punkt" | delmål, viapunkt, vejpunkt, waypoint |
+| guidepoint (route-shaping point, `add_guidepoint`) | **styrepunkt** ("Tilføj styrepunkt"), kept apart from via-punkt | via-punkt, rutepunkt |
+| plan (route plan), route | **rute** for both: "Gem rute", "Indlæs rute", "Gemte ruter", "Ruteindstillinger"; **plan** only in fixed compounds ("opladningsplan", "rejseplan") | plan, planer |
 | amenity (nearby place, amenity search) | **facilitet** (pl. faciliteter; common gender: "din facilitet", "faciliteten") | interessepunkt, bekvemmeligheder, sted |
-| amenity (charger attributes) | **faciliteter**, the same word as amenity search (English also uses one word) | bekvemmeligheder |
-| vehicle | **køretøj** | bil (unless English says car) |
+| amenity (charger attributes) | **faciliteter**, the same word as amenity search; compound **laderfaciliteter** | bekvemmeligheder |
+| vehicle | **køretøj**; **bil** where English says car, and in running text about the physical car ("bilens OBD-stik") | |
+| EV | **elbil** ("elbiltur", "Åben for alle elbiler") | |
 | car battery | **batteri** | |
-| SoC | **SoC**; spelled out: **ladetilstand (SoC)** | opladningstilstand, State of Charge |
-| battery degradation | **batteridegradering**, **degradering** | batterinedbrydning |
+| SoC | **batteriniveau**; spelled out **batteriniveau (SoC)** ("Aktuelt batteriniveau (SoC)", "Batteriniveau ved ankomst (SoC)"); bare **SoC** in compact labels ("SoC: {{x}}%") | ladetilstand, opladningstilstand |
+| battery degradation | **batteriforringelse**, **forringelse** | batteridegradering, degradering, batterinedbrydning |
 | phone | **telefon** | mobil |
 | dongle, OBD adapter | **dongle** / **OBD-adapter**, mirroring English | ODB |
 | sign in, log in | **log ind**, noun **login** | Log in, log på |
 | sign up, create account | **opret konto** | tilmeld |
 | register (a device) | **registrere** | |
 | password | **adgangskode** | kodeord |
-| connect | **forbinde**, **forbindelse** | tilslutte (only for plugging in) |
-| link (account, token, vehicle) | **tilknytte**, **tilknytning** | linke |
-| live data | **livedata**; **livedatadeling**, **livedatagruppe** | live data, live-data |
+| connect (vehicle, device, adapter, live data) | **tilslutte**: "Tilslut køretøj", "Tilslut live-data", status **Tilsluttet** / **Ikke tilsluttet** | forbinde |
+| connect (generic action, service, brand), connection | **oprette forbindelse**: "Opret forbindelse", "Opretter forbindelse..."; noun **forbindelse** ("Forbindelsesfejl"); disconnect **Afbryd forbindelsen** | |
+| link (account, token, vehicle, telemetry) | **tilknytte**, **tilknytning**: "Tilknyt live-data igen" | linke |
+| link (URL) | **link** ("Link", "Del ABRP-link") | |
+| live data | **live-data**; compounds with a hyphen: "live-datakilde", "live-data-gruppe" | livedata, live data |
 | subscription | **abonnement** | Premium-medlemskab |
 | feature | **funktion** | feature |
 | distance | **afstand** | distance |
 | speed limit | **hastighedsgrænse** | hastighedsbegrænsning |
-| maximum speed | **maks. hastighed** | tophastighed |
-| trip | **tur** | rejse |
-| drive (recorded trip) | **køretur** (pl. køreture) | drev, strækning |
+| maximum speed | **maksimal hastighed**; "top speed" is **tophastighed** | maks. hastighed |
+| trip | **tur**; **rejse** where English says journey or in running text ("din rejse") | |
+| drive (recorded trip) | **køretur** (pl. køreture): "Mine køreture", "Del live-køretur" | drev, strækning |
 | location | **placering**; **position** where English says position | lokation, plads |
 | photo, image | **billede** | foto |
-| notification | **notifikation** (pl. notifikationer); compound **Opladningsnotifikationer** | advisering |
+| notification | settings heading **Notifikationer**; a notification message is a **besked**: "Ladebeskeder", "Få besked, når ..." | advisering |
 | cancel | **Annuller** | Afbryd |
-| dismiss | **Luk**, **Skjul** | Afbryd |
-| settings, preferences | **indstillinger**, **præferencer** | |
+| dismiss, reject, deny | **Afvis** | Afbryd |
+| close | **Luk** | |
+| settings, preferences | **indstillinger**, **præferencer** ("Netværkspræferencer") | |
 | chart, graph | **diagram**, **graf** | |
-| unit system labels (`imperial`, `british`) | **US**, **UK**, as in English | USA, Britisk |
+| map mode | **Kortvisning** | Kort mode |
+| unit system labels (`imperial`, `british`) | **US**, **UK**, as in English | USA, Britisk, Storbritannien |
 
 ## Conventions
 
-- Quotes: **„…“**. Placeholders stay inside. Literal values the user types (`"default"`) keep
-  straight quotes.
-- No spaced hyphen or dash as punctuation: use a comma or a full stop.
-- Compounds are written together: "Ladenetværk", "Hundevenlig", "Opladerdetaljer", "Startsted",
-  "Korttilstand". Hyphen only with abbreviations, brands, numbers and placeholders
-  ("OBD-adapter", "Tesla-netværket", "{{category}}-stop").
-- Percent with a space: `15 %`. Units with a space: `5 min`, `30 km/t`. Compass: N, Ø, S, V.
-- Mirror English terminal punctuation. Ellipsis as `...` where English uses it.
+- Quotes: mirror the English quote characters (straight `"..."` where English has them, `'...'`
+  for quoted setting names like 'Gem min aktivitet'). Placeholders stay inside.
+- Dash as punctuation: a spaced en dash ` – ` where English uses ` - ` or ` — ` ("Ingen gyldig rute
+  fundet – dette er det bedste forsøg").
+- Compounds are written together: "Ladenetværk", "Hundevenlig", "Laderdetaljer", "Startpunkt",
+  "Kortvisning". Hyphen only with abbreviations, brands, numbers and placeholders
+  ("OBD-adapter", "Tesla-netværket", "{{operator}}-appen", "{{tlm_type}}-forbindelse").
+- Percent and units: a space after a literal number (`15 %`, `0-50 %`, `5 min`, `30-300 km/t`).
+  After a placeholder, mirror English exactly: `{{x}}%`, `{{y}}kW`, `{{power}} kW`, `({{speed}} %)`.
+  Compass: N, Ø, S, V.
+- Mirror English terminal punctuation. Ellipsis: mirror English exactly, `...` where English
+  has `...` and `…` where English has `…`.
 - Brand names stay as written; "A Better Routeplanner" is never translated.
-- `premium_option_payment_desription`: "derefter {{price}} pr. {{duration}}" (avoids the gender of
-  måned and år).
-- `charging` is both a settings title and a live status: "Opladning" fits both.
+- `premium_option_payment_desription`: "derefter {{price}} hver {{duration}}".
+- `charging` is both a settings title and a live status: "Oplader".
+- Turn-by-turn `direction_*` strings use the same terms as the rest of the file ("Via-punktet er
+  lige fremme").
 - Descriptions are translated from the English text; do not add explanations that English does
   not have.
 
@@ -89,28 +97,10 @@ companies carry no pronoun.
 
 Proposals not yet checked by a native speaker. Once one is agreed, move it into the sections above.
 
-Term choices:
-
-- **plan** for the route plan, keeping **rute** for routes? The file was split roughly evenly.
-- **ladepunkt** for stall (no previous majority among ladestander, ladebås, lader, plads)?
-- **forbinde** over *tilslutte*, and **tilknytte** over *linke*?
-- **livedata** as one word, including compounds?
-- **ladetilstand (SoC)** and **degradering** over *nedbrydning*?
-- **køretur** for a recorded drive, and **Annuller** over *Afbryd* for Cancel?
-
-Register and style:
-
-- **„…“** quotes everywhere in UI text?
-- `15 %` with a space (Danish norm) instead of the older `15%`?
-
-Individual strings:
-
-- `always_log` = "Log altid"; `locale` = "Landestandard"; `bookmark` as the action ("Bogmærk")?
-- `for` = "i" (duration option next to "til"); `session_price` = "opladning"?
-- `driving_orientation` = "Førerside"?
-- `driving_v2_action_itinerary` = "Ruteoversigt"; `driving_v2_share_live_drive` = "Livekørsel";
-  `eta_arrival` = "Ankomst {{arrival}}"?
-- `obd_pid_map_results` and other mapping keys as "Tilknyt…/Tilknytninger";
-  `oauth_error_invalid_scope` keeps "scope"?
-- `charger_stops` = "ladestop" (lower case)?
-- `live_data_deauthorized_*`: does "tilknytte" read too stiffly for re-linking?
+- `imperial` / `british` = "US" / "UK" (as in English) or the country names "USA" /
+  "Storbritannien"? The two must match.
+- `for` = "i" (the "charge for X minutes" option next to "til", like `stay_for` = "Bliv i"),
+  instead of the English "for"?
+- `session_price` = "opladning" (as for charging sessions elsewhere) instead of "session"?
+- `sleep` (listed with amenity types such as shopping) = "Overnatning" instead of "Søvn"?
+- live-data compounds: "live-data-gruppe" and "live-datakilde" are both in use; pick one form?
