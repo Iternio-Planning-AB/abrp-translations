@@ -2580,5 +2580,6 @@
   "wrapped_contributor_rated_added": "U heeft dit jaar {{rated}} beoordeeld en {{photos}} toegevoegd",
   "wrapped_contributor_rated": "U heeft dit jaar {{rated}} beoordeeld",
   "wrapped_contributor_added": "U heeft dit jaar {{photos}} toegevoegd",
-  "wrapped_contributor_body_no_rank": "{{contribution}}."
+  "wrapped_contributor_body_no_rank": "{{contribution}}.",
+  "promo_code_error_title": "Aanbieding kon niet worden verzilverd"
 }

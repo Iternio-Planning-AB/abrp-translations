@@ -2582,5 +2582,6 @@
   "wrapped_contributor_rated_added": "Vous avez évalué {{rated}} et ajouté {{photos}} cette année",
   "wrapped_contributor_rated": "Vous avez évalué {{rated}} cette année",
   "wrapped_contributor_added": "Vous avez ajouté {{photos}} cette année",
-  "wrapped_contributor_body_no_rank": "{{contribution}}."
+  "wrapped_contributor_body_no_rank": "{{contribution}}.",
+  "promo_code_error_title": "Impossible d'utiliser l'offre"
 }

@@ -2284,5 +2284,6 @@
   "siri_allowing_highways": "Магистралите отново са разрешени.",
   "siri_allowing_ferries": "Фериботите отново са разрешени.",
   "navigate_mode_not_supported": "ABRP планира само маршрути за шофиране",
-  "navigation_action_not_supported": "ABRP все още не поддържа тази гласова команда"
+  "navigation_action_not_supported": "ABRP все още не поддържа тази гласова команда",
+  "promo_code_error_title": "Couldn't redeem offer"
 }

@@ -2569,5 +2569,6 @@
   "wrapped_contributor_rated_added": "Du bedømte {{rated}} og tilføjede {{photos}} i år",
   "wrapped_contributor_rated": "Du bedømte {{rated}} i år",
   "wrapped_contributor_added": "Du tilføjede {{photos}} i år",
-  "wrapped_contributor_body_no_rank": "{{contribution}}."
+  "wrapped_contributor_body_no_rank": "{{contribution}}.",
+  "promo_code_error_title": "Tilbuddet kunne ikke indløses"
 }

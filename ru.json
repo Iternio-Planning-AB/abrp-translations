@@ -2574,5 +2574,6 @@
   "wrapped_contributor_rated_added": "В этом году вы оценили {{rated}} и добавили {{photos}}",
   "wrapped_contributor_rated": "В этом году вы оценили {{rated}}",
   "wrapped_contributor_added": "В этом году вы добавили {{photos}}",
-  "wrapped_contributor_body_no_rank": "{{contribution}}."
+  "wrapped_contributor_body_no_rank": "{{contribution}}.",
+  "promo_code_error_title": "Не удалось воспользоваться предложением"
 }

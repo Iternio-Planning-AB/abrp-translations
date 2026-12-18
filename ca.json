@@ -2583,5 +2583,6 @@
   "wrapped_contributor_rated_added": "Aquest any heu valorat {{rated}} i heu afegit {{photos}}",
   "wrapped_contributor_rated": "Aquest any heu valorat {{rated}}",
   "wrapped_contributor_added": "Aquest any heu afegit {{photos}}",
-  "wrapped_contributor_body_no_rank": "{{contribution}}."
+  "wrapped_contributor_body_no_rank": "{{contribution}}.",
+  "promo_code_error_title": "No s'ha pogut bescanviar l'oferta"
 }

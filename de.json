@@ -2581,5 +2581,6 @@
   "wrapped_contributor_rated_added": "Du hast dieses Jahr {{rated}} bewertet und {{photos}} hinzugefügt",
   "wrapped_contributor_rated": "Du hast dieses Jahr {{rated}} bewertet",
   "wrapped_contributor_added": "Du hast dieses Jahr {{photos}} hinzugefügt",
-  "wrapped_contributor_body_no_rank": "{{contribution}}."
+  "wrapped_contributor_body_no_rank": "{{contribution}}.",
+  "promo_code_error_title": "Angebot konnte nicht eingelöst werden"
 }

@@ -2569,5 +2569,6 @@
   "wrapped_contributor_rated_added": "Arvioit tänä vuonna {{rated}} ja lisäsit {{photos}}",
   "wrapped_contributor_rated": "Arvioit tänä vuonna {{rated}}",
   "wrapped_contributor_added": "Lisäsit tänä vuonna {{photos}}",
-  "wrapped_contributor_body_no_rank": "{{contribution}}."
+  "wrapped_contributor_body_no_rank": "{{contribution}}.",
+  "promo_code_error_title": "Tarjousta ei voitu lunastaa"
 }

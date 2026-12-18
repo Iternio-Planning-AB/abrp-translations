@@ -2572,5 +2572,6 @@
   "wrapped_contributor_rated_added": "Šogad jūs novērtējāt {{rated}} un pievienojāt {{photos}}",
   "wrapped_contributor_rated": "Šogad jūs novērtējāt {{rated}}",
   "wrapped_contributor_added": "Šogad jūs pievienojāt {{photos}}",
-  "wrapped_contributor_body_no_rank": "{{contribution}}."
+  "wrapped_contributor_body_no_rank": "{{contribution}}.",
+  "promo_code_error_title": "Piedāvājumu neizdevās izmantot"
 }

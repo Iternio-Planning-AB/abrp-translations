@@ -2573,5 +2573,6 @@
   "wrapped_contributor_rated_added": "Ove godine ocijenili ste {{rated}} i dodali {{photos}}",
   "wrapped_contributor_rated": "Ove godine ocijenili ste {{rated}}",
   "wrapped_contributor_added": "Ove godine dodali ste {{photos}}",
-  "wrapped_contributor_body_no_rank": "{{contribution}}."
+  "wrapped_contributor_body_no_rank": "{{contribution}}.",
+  "promo_code_error_title": "Ponudu nije bilo moguće iskoristiti"
 }

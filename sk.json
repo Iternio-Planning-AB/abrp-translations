@@ -2571,5 +2571,6 @@
   "wrapped_contributor_rated_added": "Tento rok ste ohodnotili {{rated}} a pridali {{photos}}",
   "wrapped_contributor_rated": "Tento rok ste ohodnotili {{rated}}",
   "wrapped_contributor_added": "Tento rok ste pridali {{photos}}",
-  "wrapped_contributor_body_no_rank": "{{contribution}}."
+  "wrapped_contributor_body_no_rank": "{{contribution}}.",
+  "promo_code_error_title": "Ponuku sa nepodarilo uplatniť"
 }

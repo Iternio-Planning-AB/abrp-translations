@@ -2581,5 +2581,6 @@
   "wrapped_contributor_rated_added": "Ha valorado {{rated}} y añadido {{photos}} este año",
   "wrapped_contributor_rated": "Ha valorado {{rated}} este año",
   "wrapped_contributor_added": "Ha añadido {{photos}} este año",
-  "wrapped_contributor_body_no_rank": "{{contribution}}."
+  "wrapped_contributor_body_no_rank": "{{contribution}}.",
+  "promo_code_error_title": "No se ha podido canjear la oferta"
 }

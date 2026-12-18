@@ -2572,5 +2572,6 @@
   "wrapped_contributor_rated_added": "Šiais metais įvertinote {{rated}} ir pridėjote {{photos}}",
   "wrapped_contributor_rated": "Šiais metais įvertinote {{rated}}",
   "wrapped_contributor_added": "Šiais metais pridėjote {{photos}}",
-  "wrapped_contributor_body_no_rank": "{{contribution}}."
+  "wrapped_contributor_body_no_rank": "{{contribution}}.",
+  "promo_code_error_title": "Nepavyko pasinaudoti pasiūlymu"
 }

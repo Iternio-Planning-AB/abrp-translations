@@ -2574,5 +2574,6 @@
   "wrapped_contributor_rated_added": "今年你評價了 {{rated}}，並新增了 {{photos}}",
   "wrapped_contributor_rated": "今年你評價了 {{rated}}",
   "wrapped_contributor_added": "今年你新增了 {{photos}}",
-  "wrapped_contributor_body_no_rank": "{{contribution}}。"
+  "wrapped_contributor_body_no_rank": "{{contribution}}。",
+  "promo_code_error_title": "無法兌換此優惠"
 }

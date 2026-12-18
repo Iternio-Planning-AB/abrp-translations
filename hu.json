@@ -2569,5 +2569,6 @@
   "wrapped_contributor_rated_added": "Idén {{rated}} értékeltél, és {{photos}} adtál hozzá",
   "wrapped_contributor_rated": "Idén {{rated}} értékeltél",
   "wrapped_contributor_added": "Idén {{photos}} adtál hozzá",
-  "wrapped_contributor_body_no_rank": "{{contribution}}."
+  "wrapped_contributor_body_no_rank": "{{contribution}}.",
+  "promo_code_error_title": "Az ajánlatot nem sikerült beváltani"
 }

@@ -2570,5 +2570,6 @@
   "wrapped_contributor_rated_added": "Letos ste ocenili {{rated}} in dodali {{photos}}",
   "wrapped_contributor_rated": "Letos ste ocenili {{rated}}",
   "wrapped_contributor_added": "Letos ste dodali {{photos}}",
-  "wrapped_contributor_body_no_rank": "{{contribution}}."
+  "wrapped_contributor_body_no_rank": "{{contribution}}.",
+  "promo_code_error_title": "Ponudbe ni bilo mogoče unovčiti"
 }

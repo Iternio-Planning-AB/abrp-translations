@@ -2574,5 +2574,6 @@
   "wrapped_contributor_rated_added": "W tym roku masz na koncie oceny {{rated}} i {{photos}}",
   "wrapped_contributor_rated": "W tym roku masz na koncie oceny {{rated}}",
   "wrapped_contributor_added": "W tym roku masz na koncie {{photos}}",
-  "wrapped_contributor_body_no_rank": "{{contribution}}."
+  "wrapped_contributor_body_no_rank": "{{contribution}}.",
+  "promo_code_error_title": "Nie udało się skorzystać z oferty"
 }

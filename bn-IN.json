@@ -2572,5 +2572,6 @@
   "wrapped_contributor_rated_added": "এই বছর তুমি {{rated}} রেট করেছ এবং {{photos}} যোগ করেছ",
   "wrapped_contributor_rated": "এই বছর তুমি {{rated}} রেট করেছ",
   "wrapped_contributor_added": "এই বছর তুমি {{photos}} যোগ করেছ",
-  "wrapped_contributor_body_no_rank": "{{contribution}}।"
+  "wrapped_contributor_body_no_rank": "{{contribution}}।",
+  "promo_code_error_title": "অফারটি নেওয়া যায়নি"
 }

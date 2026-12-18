@@ -2574,5 +2574,6 @@
   "wrapped_contributor_rated_added": "今年は{{rated}}を評価し、{{photos}}を追加しました",
   "wrapped_contributor_rated": "今年は{{rated}}を評価しました",
   "wrapped_contributor_added": "今年は{{photos}}を追加しました",
-  "wrapped_contributor_body_no_rank": "{{contribution}}。"
+  "wrapped_contributor_body_no_rank": "{{contribution}}。",
+  "promo_code_error_title": "オファーを受け取れませんでした"
 }

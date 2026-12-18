@@ -2573,5 +2573,6 @@
   "wrapped_contributor_rated_added": "இந்த ஆண்டு நீங்கள் {{rated}} மதிப்பிட்டு, {{photos}} சேர்த்துள்ளீர்கள்",
   "wrapped_contributor_rated": "இந்த ஆண்டு நீங்கள் {{rated}} மதிப்பிட்டுள்ளீர்கள்",
   "wrapped_contributor_added": "இந்த ஆண்டு நீங்கள் {{photos}} சேர்த்துள்ளீர்கள்",
-  "wrapped_contributor_body_no_rank": "{{contribution}}."
+  "wrapped_contributor_body_no_rank": "{{contribution}}.",
+  "promo_code_error_title": "சலுகையைப் பெற முடியவில்லை"
 }

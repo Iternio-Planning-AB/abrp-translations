@@ -2587,5 +2587,6 @@
   "wrapped_contributor_rated_added": "Quest'anno hai valutato {{rated}} e aggiunto {{photos}}",
   "wrapped_contributor_rated": "Quest'anno hai valutato {{rated}}",
   "wrapped_contributor_added": "Quest'anno hai aggiunto {{photos}}",
-  "wrapped_contributor_body_no_rank": "{{contribution}}."
+  "wrapped_contributor_body_no_rank": "{{contribution}}.",
+  "promo_code_error_title": "Impossibile riscattare l'offerta"
 }

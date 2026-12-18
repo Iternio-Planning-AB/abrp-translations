@@ -2572,5 +2572,6 @@
   "wrapped_contributor_rated_added": "ఈ సంవత్సరం మీరు {{rated}} రేట్ చేసి, {{photos}} జోడించారు",
   "wrapped_contributor_rated": "ఈ సంవత్సరం మీరు {{rated}} రేట్ చేశారు",
   "wrapped_contributor_added": "ఈ సంవత్సరం మీరు {{photos}} జోడించారు",
-  "wrapped_contributor_body_no_rank": "{{contribution}}."
+  "wrapped_contributor_body_no_rank": "{{contribution}}.",
+  "promo_code_error_title": "ఆఫర్‌ను పొందలేకపోయాము"
 }

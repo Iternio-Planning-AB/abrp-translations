@@ -2572,5 +2572,6 @@
   "wrapped_contributor_rated_added": "Letos jste ohodnotili {{rated}} a přidali {{photos}}",
   "wrapped_contributor_rated": "Letos jste ohodnotili {{rated}}",
   "wrapped_contributor_added": "Letos jste přidali {{photos}}",
-  "wrapped_contributor_body_no_rank": "{{contribution}}."
+  "wrapped_contributor_body_no_rank": "{{contribution}}.",
+  "promo_code_error_title": "Nabídku se nepodařilo uplatnit"
 }

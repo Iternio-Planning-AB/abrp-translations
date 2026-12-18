@@ -2574,5 +2574,6 @@
   "wrapped_contributor_rated_added": "Bu yıl {{rated}} değerlendirdiniz ve {{photos}} eklediniz",
   "wrapped_contributor_rated": "Bu yıl {{rated}} değerlendirdiniz",
   "wrapped_contributor_added": "Bu yıl {{photos}} eklediniz",
-  "wrapped_contributor_body_no_rank": "{{contribution}}."
+  "wrapped_contributor_body_no_rank": "{{contribution}}.",
+  "promo_code_error_title": "Teklif kullanılamadı"
 }

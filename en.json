@@ -2583,5 +2583,6 @@
   "wrapped_contributor_rated_added": "You rated {{rated}} and added {{photos}} this year",
   "wrapped_contributor_rated": "You rated {{rated}} this year",
   "wrapped_contributor_added": "You added {{photos}} this year",
-  "wrapped_contributor_body_no_rank": "{{contribution}}."
+  "wrapped_contributor_body_no_rank": "{{contribution}}.",
+  "promo_code_error_title": "Couldn't redeem offer"
 }

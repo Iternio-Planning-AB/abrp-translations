@@ -2573,5 +2573,6 @@
   "wrapped_contributor_rated_added": "Anul acesta ai evaluat {{rated}} și ai adăugat {{photos}}",
   "wrapped_contributor_rated": "Anul acesta ai evaluat {{rated}}",
   "wrapped_contributor_added": "Anul acesta ai adăugat {{photos}}",
-  "wrapped_contributor_body_no_rank": "{{contribution}}."
+  "wrapped_contributor_body_no_rank": "{{contribution}}.",
+  "promo_code_error_title": "Oferta nu a putut fi revendicată"
 }

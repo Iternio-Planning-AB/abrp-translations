@@ -2571,5 +2571,6 @@
   "wrapped_contributor_rated_added": "Du vurderte {{rated}} og la til {{photos}} i år",
   "wrapped_contributor_rated": "Du vurderte {{rated}} i år",
   "wrapped_contributor_added": "Du la til {{photos}} i år",
-  "wrapped_contributor_body_no_rank": "{{contribution}}."
+  "wrapped_contributor_body_no_rank": "{{contribution}}.",
+  "promo_code_error_title": "Kunne ikke løse inn tilbudet"
 }

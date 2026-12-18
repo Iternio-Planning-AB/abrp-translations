@@ -2581,5 +2581,6 @@
   "wrapped_contributor_rated_added": "Φέτος βαθμολογήσατε {{rated}} και προσθέσατε {{photos}}",
   "wrapped_contributor_rated": "Φέτος βαθμολογήσατε {{rated}}",
   "wrapped_contributor_added": "Φέτος προσθέσατε {{photos}}",
-  "wrapped_contributor_body_no_rank": "{{contribution}}."
+  "wrapped_contributor_body_no_rank": "{{contribution}}.",
+  "promo_code_error_title": "Δεν ήταν δυνατή η εξαργύρωση της προσφοράς"
 }

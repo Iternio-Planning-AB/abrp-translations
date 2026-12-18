@@ -2582,5 +2582,6 @@
   "wrapped_contributor_rated_added": "Este ano valoraches {{rated}} e engadiches {{photos}}",
   "wrapped_contributor_rated": "Este ano valoraches {{rated}}",
   "wrapped_contributor_added": "Este ano engadiches {{photos}}",
-  "wrapped_contributor_body_no_rank": "{{contribution}}."
+  "wrapped_contributor_body_no_rank": "{{contribution}}.",
+  "promo_code_error_title": "Non se puido canxear a oferta"
 }

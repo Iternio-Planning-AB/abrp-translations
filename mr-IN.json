@@ -2572,5 +2572,6 @@
   "wrapped_contributor_rated_added": "या वर्षी तू {{rated}} रेट केलेस आणि {{photos}} जोडलेस",
   "wrapped_contributor_rated": "या वर्षी तू {{rated}} रेट केलेस",
   "wrapped_contributor_added": "या वर्षी तू {{photos}} जोडलेस",
-  "wrapped_contributor_body_no_rank": "{{contribution}}."
+  "wrapped_contributor_body_no_rank": "{{contribution}}.",
+  "promo_code_error_title": "ऑफर रिडीम करता आली नाही"
 }
