@@ -478,7 +478,7 @@
   "login_approval_unavailable": "ABRP 目前無法檢查此應用程式。請稍後再試。",
   "login_approval_load_failed": "無法載入此登入請求。除非你核准，否則不會發生任何事。",
   "login_approval_title_expired": "登入請求已過期",
-  "login_approval_expired_body": "它未在 {{minutes}} 分鐘內獲得核准,因此已被取消。沒有人登入你的帳戶。",
+  "login_approval_expired_body": "它未在 {{minutes}} 分鐘內獲得核准，因此已被取消。沒有人登入你的帳戶。",
   "login_approval_toast_approved": "已在另一台裝置上登入",
   "login_approval_toast_denied": "已拒絕登入",
   "login_approval_toast_already_approved": "此登入已被核准",
