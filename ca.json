@@ -2478,7 +2478,7 @@
   "wrapped_top_charger_body_no_rank_many": "Hi heu carregat {{count}} vegades.",
   "wrapped_top_charger_body_no_rank_other": "Hi heu carregat {{count}} vegades.",
   "wrapped_app_name": "A Better Routeplanner",
-  "wrapped_title": "{{year}} State of Charge",
+  "wrapped_title": "{{year}} estat de càrrega",
   "wrapped_subtitle": "El vostre any a la carretera, resumit.",
   "wrapped_lets_go": "Som-hi",
   "wrapped_distance_headline": "Heu recorregut\n<highlight>{{distance}}</highlight>\naquest any amb ABRP",
