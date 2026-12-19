@@ -2631,9 +2631,9 @@
   "wrapped_thanks_body": "Uvidíme se na cestách příští rok.",
   "wrapped_gift_terms": "Nabídka platí do 1. února 2027 nebo do vyčerpání dárků. Platí jen pro nové účty ABRP Premium. Jedno zkušební období na osobu.",
   "wrapped_gift_share": "Sdílet dárek",
-  "wrapped_gift_claim": "Získat svých 30 dní",
-  "wrapped_gift_claim_body": "Získejte od nás 30 dní ABRP Premium zdarma.",
-  "wrapped_share_message": "Můj {{year}} State of Charge v A Better Routeplanner: ujeto {{distance}}.",
+  "wrapped_gift_claim": "Získat 30 dnů",
+  "wrapped_gift_claim_body": "Získejte od nás 30 dnů ABRP Premium zdarma.",
+  "wrapped_share_message": "Můj Stav nabití pro rok {{year}} v A Better Routeplanner: ujeto {{distance}}.",
   "wrapped_gift_share_message": "Vyzkoušej 30 dní ABRP Premium, platím já.",
   "wrapped_daily_average": "Denní průměr <highlight>{{distance}}</highlight>",
   "wrapped_co2_footnote": "* Odhad emisí z jízdy, kterým jste se vyhnuli ve srovnání s podobným benzinovým vozidlem, podle Vaší spotřeby energie a průměrného energetického mixu. Vychází ze spotřeby {{energy}}. Nezahrnuje výrobu vozidla a baterie.",
@@ -2650,7 +2650,7 @@
   "promo_code_failed": "Nabídku se nepodařilo uplatnit. Zkuste to znovu.",
   "promo_code_error_title": "Nabídku se nepodařilo uplatnit",
   "promo_trial_not_eligible": "Tento měsíc zdarma je určen novým předplatitelům Premium",
-  "promo_code_sold_out_title": "Tento dárek už není k dispozici",
-  "promo_code_sold_out_description": "Všechna bezplatná zkušební období Premium už byla vyčerpána. ABRP si ale stále můžete vyzkoušet a zjistit, co dokáže pro vaše cesty.",
+  "promo_code_sold_out_title": "Tento dárek už není dostupný",
+  "promo_code_sold_out_description": "Všechna bezplatná zkušební období Premium už byla vyčerpána. ABRP si ale stále můžete vyzkoušet a zjistit, co dokáže pro Vaše cesty.",
   "promo_code_sold_out_try": "Vyzkoušet ABRP"
 }
